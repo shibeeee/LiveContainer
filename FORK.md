@@ -102,6 +102,9 @@ What this fork fixes in automatic refresh:
   ([SideStore#1772](https://github.com/SideStore/SideStore/issues/1772),
   [#1789](https://github.com/SideStore/SideStore/issues/1789)). Those errors now say to use Repair
   SideStore Sign-In instead of showing only the code.
+- Updating or refreshing LiveContainer from the built-in SideStore finishes on its own. It used to move to
+  the home screen and then wait until you swiped LiveContainer away in the app switcher, because
+  LiveContainer keeps running in the background for its guest apps.
 - The anisette server list can no longer end up empty after resetting SideStore's settings
   ([SideStore#1788](https://github.com/SideStore/SideStore/issues/1788)), which matters now that Repair
   switches to remote servers.

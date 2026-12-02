@@ -16,6 +16,19 @@ import Intents
             }
         }
         
+        // When the built-in SideStore (in a LiveProcess) updates or refreshes this app, iOS installs it only
+        // once this app quits. SideStore sends it home and posts this when the install is still waiting, so
+        // quit as swiping it away would, but never while it's in use.
+        if let bundleId = Bundle.main.bundleIdentifier {
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+                DispatchQueue.main.async {
+                    if UIApplication.shared.applicationState != .active {
+                        exit(0)
+                    }
+                }
+            }, "\(bundleId).selfReinstallWaiting" as CFString, nil, .deliverImmediately)
+        }
+
         // allow new scene pop up as a new fullscreen window
         method_exchangeImplementations(
             class_getInstanceMethod(UIApplication.self, #selector(UIApplication.requestSceneSessionActivation(_ :userActivity:options:errorHandler:)))!,

@@ -1,0 +1,55 @@
+diff --git a/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
+index cf721ec..c04c829 100644
+--- a/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
+@@ -180,8 +180,11 @@ final class InstallAppOperation: BasePipelineOperation<InstallAppOperationContex
+         self.setProgress(30)
+         
+         // Self-reinstall background suspension
++        let selfReinstallState = SelfReinstallState()
++        defer { selfReinstallState.finish() }
+         if isSelfReinstall {
+             self.handleSelfReinstallation(for: installedApp)
++            Self.quitIfSelfReinstallStalls(bundleID: resignedAppBundle.bundleIdentifier, state: selfReinstallState)
+         }
+         
+         // Phase 2: App installation
+@@ -389,6 +392,38 @@ final class InstallAppOperation: BasePipelineOperation<InstallAppOperationContex
+         await handler.suspendToHomeScreen()
+     }
+ 
++    /// LiveContainer fork: iOS installs over the running app only once it quits. Moving to the home screen is
++    /// enough for standalone SideStore, but LiveContainer keeps running in the background (its background modes
++    /// serve guest apps), so the install waited until the app was swiped away. The app was already sent by
++    /// SendAppOperation, so once the install command has had time to reach iOS and we are still waiting in the
++    /// background, quit as that swipe would. Never while in the foreground, or after the install ended.
++    private static func quitIfSelfReinstallStalls(bundleID: String, state: SelfReinstallState) {
++        Task.detached {
++            var backgroundChecks = 0
++            for second in 1...180 {
++                try? await Task.sleep(nanoseconds: 1_000_000_000)
++                if state.isFinished { return }
++                let inForeground = await MainActor.run { UIApplication.shared.applicationState == .active }
++                backgroundChecks = inForeground ? 0 : backgroundChecks + 1
++                guard second >= 5, backgroundChecks >= 3 else { continue }
++                SideStore.debugLog("[InstallAppOperation] Self-reinstall still waiting in the background after \(second)s, quitting so iOS can finish it")
++                // the app being reinstalled can be the LiveContainer process hosting this one: ask it to quit too
++                CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
++                                                     CFNotificationName("\(bundleID).selfReinstallWaiting" as CFString), nil, nil, true)
++                try? await Task.sleep(nanoseconds: 300_000_000)
++                if state.isFinished { return }
++                exit(0)
++            }
++        }
++    }
++
++    private final class SelfReinstallState: @unchecked Sendable {
++        private let lock = NSLock()
++        private var finished = false
++        var isFinished: Bool { lock.withLock { finished } }
++        func finish() { lock.withLock { finished = true } }
++    }
++
+     private func handleSelfReinstallation(for installedApp: InstalledApp) {
+         // Stop keepalive background services unconditionally so the process can suspend cleanly
+         BackgroundServiceManager.stop()
