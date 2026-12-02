@@ -27295,7 +27295,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This signs the built-in SideStore out and clears its anisette data (adi.pb). Your apps and signing certificate are kept. SideStore opens next; sign in again there."
+            "value" : "This signs the built-in SideStore out, clears its anisette data (adi.pb) and turns off On-Device Anisette, so SideStore uses remote anisette servers. Your apps and signing certificate are kept. SideStore opens next; sign in again there."
           }
         }
       }
@@ -27305,7 +27305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use this when SideStore can't sign in (for example error 503 or -45061) even after waiting."
+            "value" : "Use this when SideStore can't sign in (for example error 503, 401, -45061 or -45063) even after waiting."
           }
         }
       }

@@ -94,9 +94,14 @@ What this fork fixes in automatic refresh:
 - Remote anisette servers get the device identifier in Base64, as the anisette v3 protocol expects.
   Strict servers such as anisette-server-rs used to reject SideStore's hex identifier with
   "InvalidIdentifier" ([SideStore#1778](https://github.com/SideStore/SideStore/issues/1778)).
-- **Repair SideStore Sign-In** (LiveContainer Settings) signs the built-in SideStore out and clears its
-  anisette data (adi.pb). Your apps and signing certificate are kept. SideStore opens so you can sign in
-  again.
+- **Repair SideStore Sign-In** (LiveContainer Settings) signs the built-in SideStore out, clears its
+  anisette data (adi.pb) and turns off On-Device Anisette, so SideStore uses remote anisette servers.
+  Your apps and signing certificate are kept. SideStore opens so you can sign in again.
+- On-Device Anisette is SideStore's default, and since late November Apple answers it with
+  "PTM/TK 401" or ADI -45063 for many accounts while remote servers keep working
+  ([SideStore#1772](https://github.com/SideStore/SideStore/issues/1772),
+  [#1789](https://github.com/SideStore/SideStore/issues/1789)). Those errors now say to use Repair
+  SideStore Sign-In instead of showing only the code.
 
 ### SideStore
 - Built from [LiveContainer/SideStore](https://github.com/LiveContainer/SideStore) (branch
@@ -123,6 +128,10 @@ What this fork fixes in automatic refresh:
   keeps its window bar after its app exits, so it can still be closed
   ([#1595](https://github.com/LiveContainer/LiveContainer/issues/1595),
   [#822](https://github.com/LiveContainer/LiveContainer/issues/822)).
+- **Multitask window scale** set with the slider in a window's title menu is remembered for each app
+  and applied the next time it opens in a window
+  ([LiveContainer#1767](https://github.com/LiveContainer/LiveContainer/issues/1767)). Drag it back to
+  1.0 to forget it.
 - **Multitask dock:** long-press an app for Bring to Front, Minimize or Close
   ([#1473](https://github.com/LiveContainer/LiveContainer/issues/1473)). The hidden dock swipes back in
   reliably when several windows are open
@@ -205,9 +214,11 @@ The build scripts are in [`.github/`](.github):
   their own. Then use **Repair SideStore Sign-In** and sign in again.
 - **-22410 when signing in:** the saved anisette data no longer matches. Use **Repair SideStore
   Sign-In**, then sign in again.
-- **Other sign-in errors (403, -45061, -45063, 401 from the PTM/TK endpoint):** these come from account or
-  anisette state. Use **Repair SideStore Sign-In**, or turn off On-Device Anisette and pick the jkcoxson
-  server.
+- **401 from the PTM/TK endpoint, -45063 or -45061:** On-Device Anisette is being rejected. Use **Repair
+  SideStore Sign-In**, which switches to remote anisette servers. If it still fails, pick the JKcoxson Mac
+  server in SideStore's Anisette Servers and turn off Auto Rotation there, then repair again.
+- **Other sign-in errors (403):** these come from account state. Use **Repair SideStore Sign-In**, and
+  check the Apple ID signs in on appleid.apple.com.
 - **"LiveContainer is no longer available" after 7 days although automations ran:** reinstall
   LiveContainer+SideStore from inside SideStore (My Apps, or Install IPA with the latest release). That
   refreshed the profile for the reporter of

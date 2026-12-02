@@ -236,7 +236,8 @@ static void SSInstallVersionWindow(UIWindowScene *windowScene)
 
 // Repair Sign-In (LiveContainer Settings sets LCRepairSideStoreSignIn): remove SideStore's saved
 // Apple ID tokens and anisette data (adi.pb), the same keychain items SideStore's own sign-out clears
-// when "keep anisette data" is off. The signing certificate and installed apps are left alone.
+// when "keep anisette data" is off, and switch to remote anisette servers. The signing certificate
+// and installed apps are left alone.
 static void LCRepairSideStoreSignInIfRequested(void) {
     NSUserDefaults* shared = NSUserDefaults.lcSharedDefaults;
     if (![shared boolForKey:@"LCRepairSideStoreSignIn"]) return;
@@ -258,6 +259,12 @@ static void LCRepairSideStoreSignInIfRequested(void) {
             if (status != errSecItemNotFound) NSLog(@"[LC] Repair Sign-In: %@/%@ -> %d", service, account, (int)status);
         }
     }
+
+    // On-Device Anisette is SideStore's default, and since late November Apple answers it with
+    // "PTM/TK 401" or ADI -45063 for many accounts while remote anisette servers keep working
+    // (SideStore#1772, #1789). Use the remote servers; SideStore's Settings can turn it back on.
+    // This runs inside SideStore, so standardUserDefaults is SideStore's own settings.
+    [NSUserDefaults.standardUserDefaults setBool:NO forKey:@"useOnDeviceAnisette"];
 }
 
 void installSideStoreHooks(void) {

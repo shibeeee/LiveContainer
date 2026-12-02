@@ -1,0 +1,40 @@
+diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Anisette/AnisetteProvider.swift
+index bd62860..09cf103 100644
+--- a/SideStore/Core/Anisette/AnisetteProvider.swift
++++ b/SideStore/Core/Anisette/AnisetteProvider.swift
+@@ -13,7 +13,12 @@ enum AnisetteProvider {
+     static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
+         if UserDefaults.standard.useOnDeviceAnisette {
+             debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
+-            return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
++            do {
++                return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
++            } catch {
++                if let explained = OnDeviceAnisetteRejected(underlying: error) { throw explained }
++                throw error
++            }
+         } else {
+             debugLog("[AnisetteProvider] Fetching anisette via remote server...")
+             return try await fetchRemote(handler: handler)
+@@ -70,3 +75,21 @@ enum AnisetteProvider {
+         return anisetteData
+     }
+ }
++
++/// LiveContainer fork: since late November Apple answers On-Device Anisette with "PTM/TK 401" or
++/// ADI -45063/-45061 for many accounts, while remote anisette servers keep working (SideStore#1772,
++/// #1789). Say what fixes it instead of showing only the code.
++private struct OnDeviceAnisetteRejected: LocalizedError {
++    let underlying: Error
++
++    init?(underlying: Error) {
++        let text = String(describing: underlying) + " " + underlying.localizedDescription
++        let known = ["PTM/TK", "HTTP error (401)", "-45063", "-45061", "end provisioning"]
++        guard known.contains(where: { text.contains($0) }) else { return nil }
++        self.underlying = underlying
++    }
++
++    var errorDescription: String? {
++        underlying.localizedDescription + "\n\nApple is rejecting On-Device Anisette for many accounts. In LiveContainer's Settings, tap Repair SideStore Sign-In: it switches SideStore to remote anisette servers and resets adi.pb. Then sign in again."
++    }
++}

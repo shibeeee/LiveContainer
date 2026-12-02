@@ -220,8 +220,36 @@
     return containerView;
 }
 
+// Window scale chosen with the menu slider, remembered per app (LiveContainer#1767)
+static NSString* const LCMultitaskScaleKey = @"LCMultitaskScale";
+
 - (void)scaleSliderChanged:(_UIPrototypingMenuSlider *)slider {
-    self.scaleRatio = slider.value;
+    [self applyScaleRatio:slider.value];
+    NSString* bundleId = self.appSceneVC.bundleId;
+    if(bundleId) {
+        NSMutableDictionary* scales = [[NSUserDefaults.lcUserDefaults dictionaryForKey:LCMultitaskScaleKey] mutableCopy] ?: [NSMutableDictionary new];
+        if(fabs(slider.value - 1.0) < 0.005) {
+            [scales removeObjectForKey:bundleId];
+        } else {
+            scales[bundleId] = @(slider.value);
+        }
+        [NSUserDefaults.lcUserDefaults setObject:scales forKey:LCMultitaskScaleKey];
+    }
+}
+
+- (void)restoreSavedScaleRatio {
+    NSString* bundleId = self.appSceneVC.bundleId;
+    if(!bundleId || !self.appSceneVC.contentView) return;
+    NSNumber* saved = [NSUserDefaults.lcUserDefaults dictionaryForKey:LCMultitaskScaleKey][bundleId];
+    if(![saved isKindOfClass:NSNumber.class]) return;
+    CGFloat ratio = MIN(MAX(saved.doubleValue, 0.5), 2.0);
+    if(fabs(ratio - self.scaleRatio) >= 0.005) {
+        [self applyScaleRatio:ratio];
+    }
+}
+
+- (void)applyScaleRatio:(CGFloat)ratio {
+    self.scaleRatio = ratio;
     self.appSceneVC.scaleRatio = _scaleRatio;
     if(self.appSceneVC.usesHostingControllerAPI) {
         self.appSceneVC.contentView.transform = CGAffineTransformMakeScale(_scaleRatio, _scaleRatio);
@@ -368,6 +396,12 @@
         } else {
             self.pid = vc.pid;
             [self updateOriginalFrame];
+            // the app's view is set up in a block AppSceneViewController queued on the main queue after
+            // this one, so restore the saved scale in the next pass
+            __weak typeof(self) weakSelf = self;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf restoreSavedScaleRatio];
+            });
             if (self.pidAvailableHandler) {
                 self.pidAvailableHandler(@(self.pid), nil);
             }
