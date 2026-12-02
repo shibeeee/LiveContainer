@@ -1,0 +1,25 @@
+diff --git a/SideStore/Core/Anisette/AnisetteServersManager.swift b/SideStore/Core/Anisette/AnisetteServersManager.swift
+index 5b51259..c6d42e3 100644
+--- a/SideStore/Core/Anisette/AnisetteServersManager.swift
++++ b/SideStore/Core/Anisette/AnisetteServersManager.swift
+@@ -345,10 +345,19 @@ public actor AnisetteServersManager {
+         isSyncing = true
+         defer { isSyncing = false }
+ 
+-        let sourceURL = sourceURLString ?? (UserDefaults.standard.menuAnisetteList.isEmpty ? AnisetteServersManager.defaultSource : UserDefaults.standard.menuAnisetteList)
++        // LiveContainer fork: an empty source (the sign-in screen passes the saved list URL even when it was
++        // cleared) means the default list, and a fetch that returns no servers never replaces the saved list
++        // (SideStore#1788: "no anisette servers appear" after resetting settings).
++        let savedSource = UserDefaults.standard.menuAnisetteList
++        let requestedSource = sourceURLString?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
++        let sourceURL = !requestedSource.isEmpty ? requestedSource : (savedSource.isEmpty ? AnisetteServersManager.defaultSource : savedSource)
+ 
+         let remoteServers = try await fetchRemoteServers(serverSource: sourceURL)
+         let localItems = loadLocalServers()
++        guard !remoteServers.isEmpty else {
++            debugLog("[AnisetteServersManager] '\(sourceURL)' listed no servers, keeping the saved list")
++            return localItems
++        }
+ 
+         var mergedItems: [AnisetteServerItem] = []
+         var remainingRemote = remoteServers
