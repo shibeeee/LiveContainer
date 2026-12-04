@@ -1,0 +1,36 @@
+diff --git a/SideStore/MaintenanceManager.swift b/SideStore/MaintenanceManager.swift
+index 84edde4..b12b95d 100644
+--- a/SideStore/MaintenanceManager.swift
++++ b/SideStore/MaintenanceManager.swift
+@@ -216,13 +216,25 @@ private extension MaintenanceManager {
+ 
+         let remoteRP = try? PairingFileManager.shared.parse(content: content, preferred: .rppairing)
+         let lockdown = try? PairingFileManager.shared.parse(content: content, preferred: .lockdown)
+-        if remoteRP != nil && !fileManager.fileExists(atPath: remoteURL.path) {
+-            try? content.write(to: remoteURL, atomically: true, encoding: .utf8)
+-            debugLog("[MaintenanceManager] Migrated remote pairing file to '\(remoteURL.path)'.")
++
++        // Keep the legacy file unless its contents were saved under a new name: deleting the only copy of a
++        // pairing file that couldn't be parsed or written makes the user pair the device again.
++        guard remoteRP != nil || lockdown != nil else {
++            debugLog("[MaintenanceManager] Legacy pairing file could not be parsed, keeping it at '\(legacyURL.path)'.")
++            return
+         }
+-        if lockdown != nil && !fileManager.fileExists(atPath: lockdownURL.path) {
+-            try? content.write(to: lockdownURL, atomically: true, encoding: .utf8)
+-            debugLog("[MaintenanceManager] Migrated lockdown pairing file to '\(lockdownURL.path)'.")
++        do {
++            if remoteRP != nil && !fileManager.fileExists(atPath: remoteURL.path) {
++                try content.write(to: remoteURL, atomically: true, encoding: .utf8)
++                debugLog("[MaintenanceManager] Migrated remote pairing file to '\(remoteURL.path)'.")
++            }
++            if lockdown != nil && !fileManager.fileExists(atPath: lockdownURL.path) {
++                try content.write(to: lockdownURL, atomically: true, encoding: .utf8)
++                debugLog("[MaintenanceManager] Migrated lockdown pairing file to '\(lockdownURL.path)'.")
++            }
++        } catch {
++            debugLog("[MaintenanceManager] Failed to migrate legacy pairing file, keeping it: \(error)")
++            return
+         }
+ 
+         try? fileManager.removeItem(at: legacyURL)

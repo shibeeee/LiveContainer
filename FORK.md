@@ -121,6 +121,11 @@ What this fork fixes in automatic refresh:
   ([SideStore#1763](https://github.com/SideStore/SideStore/issues/1763)), and its icon shows again in My Apps.
   SideStore's copy of its own app could be deleted during startup, kept half-written after being closed, or
   kept from an older build; all three are fixed, so a refresh also can't reinstall the previous build.
+- Removing, installing or updating an app is no longer reported as failed just because an old backup folder
+  couldn't be deleted afterwards, and a removed app no longer stays in My Apps because of it
+  ([SideStore#1800](https://github.com/SideStore/SideStore/issues/1800)).
+- Moving an old pairing file to its new name no longer deletes it when SideStore can't read or copy it
+  ([SideStore#1801](https://github.com/SideStore/SideStore/issues/1801)).
 - This fork's source is the only one set up by default: the sources earlier builds had built in (upstream
   LiveContainer's and SideStore's) are removed once, so Browse and Updates only offer this fork's
   LiveContainer. You can still add other sources yourself.

@@ -1,0 +1,29 @@
+diff --git a/SideStore/Core/Operations/PipelineOperations/RemoveBackupDataOperation.swift b/SideStore/Core/Operations/PipelineOperations/RemoveBackupDataOperation.swift
+index 0ee7764..9f5c1e0 100644
+--- a/SideStore/Core/Operations/PipelineOperations/RemoveBackupDataOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/RemoveBackupDataOperation.swift
+@@ -42,11 +42,19 @@ final class RemoveBackupDataOperation: BasePipelineOperation<InstallAppOperation
+         }
+         
+         self.setProgress(60)
+-        let intent = NSFileAccessIntent.writingIntent(with: backupDirectoryURL, options: [.forDeleting])
+-        try await self.coordinator.coordinate(with: [intent], queue: self.coordinatorQueue)
+-        
+-        self.setProgress(80)
+-        try self.removeBackupItem(at: intent.url, backupDirectoryURL: backupDirectoryURL, coordinatorError: nil)
++        // Removing an old backup is cleanup after an install, update or delete that already happened. If it
++        // fails, leave the folder and carry on, so the app isn't reported as failed or left in My Apps.
++        do {
++            let intent = NSFileAccessIntent.writingIntent(with: backupDirectoryURL, options: [.forDeleting])
++            try await self.coordinator.coordinate(with: [intent], queue: self.coordinatorQueue)
++            
++            self.setProgress(80)
++            try self.removeBackupItem(at: intent.url, backupDirectoryURL: backupDirectoryURL, coordinatorError: nil)
++        } catch let error as CancellationError {
++            throw error
++        } catch {
++            debugLog("[RemoveBackupDataOperation] Leaving backup directory in place: \(error.localizedDescription)")
++        }
+         
+         self.setProgress(100)
+         return true
