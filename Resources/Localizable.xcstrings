@@ -33010,6 +33010,106 @@
           }
         }
       }
+    },
+    "lc.settings.appGridView" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icon Grid"
+          }
+        }
+      }
+    },
+    "lc.settings.appFolders" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Folders"
+          }
+        }
+      }
+    },
+    "lc.settings.appLayoutDesc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icon Grid shows My Apps as icons: tap one to open it, touch and hold for its options and settings. App Folders groups My Apps into folders: touch and hold an app and choose Move to Folder, or create one from the sort menu. Hidden apps are not affected."
+          }
+        }
+      }
+    },
+    "lc.appList.folders.new" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Folder"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.moveTo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Folder"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.namePrompt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder Name"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.rename" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename Folder"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.delete" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Folder"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Apps"
+          }
+        }
+      }
+    },
+    "lc.appList.folders.emptyTip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold an app and choose Move to Folder to add it here."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

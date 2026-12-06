@@ -83,6 +83,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
     // not persisted, so a forgotten filter never makes apps look missing after a relaunch
     @State private var appListFilter: AppListFilter = .all
+    @AppStorage("LCAppGridView", store: LCUtils.appGroupUserDefault) private var gridView = false
+    @AppStorage(LCAppFolderManager.enabledKey, store: LCUtils.appGroupUserDefault) private var foldersEnabled = false
+    @ObservedObject private var folderManager = LCAppFolderManager.shared
+    @StateObject private var folderNameInput = InputHelper()
     
     @State private var isViewAppeared = false
     
@@ -216,11 +220,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                     .padding([.horizontal, .top])
                 }
                 
-                LazyVStack {
-                    ForEach(filteredApps, id: \.self) { app in
-                        LCAppBanner(appModel: app, delegate: self)
+                Group {
+                    if foldersEnabled {
+                        folderedApps(filteredApps)
+                    } else {
+                        appCollection(filteredApps)
                     }
-                    .transition(.scale)
                 }
                 .padding()
                 .animation(searchContext.isTyping ? nil : .easeInOut, value: filteredApps)
@@ -375,6 +380,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                             Label("lc.appList.filter.title".loc, systemImage: appListFilter.systemImage)
                         }
                         .pickerStyle(.menu)
+                        if foldersEnabled {
+                            Divider()
+                            Button {
+                                Task { await createFolder() }
+                            } label: {
+                                Label("lc.appList.folders.new".loc, systemImage: "folder.badge.plus")
+                            }
+                        }
                     } label: {
                         Label("Sort by", systemImage: "line.3.horizontal.decrease.circle")
                     }
@@ -455,6 +468,17 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             },
             actionCancel: {_ in
                 webViewUrlInput.close(result: nil)
+            }
+        )
+        .textFieldAlert(
+            isPresented: $folderNameInput.show,
+            title: "lc.appList.folders.namePrompt".loc,
+            text: $folderNameInput.initVal,
+            action: { newText in
+                folderNameInput.close(result: newText)
+            },
+            actionCancel: {_ in
+                folderNameInput.close(result: nil)
             }
         )
         .textFieldAlert(
@@ -573,6 +597,111 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
     }
     
+    // The apps as banners, or as icons when Icon Grid is on in Settings.
+    @ViewBuilder
+    func appCollection(_ apps: [LCAppModel]) -> some View {
+        if gridView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72, maximum: 96), spacing: 12)], spacing: 16) {
+                ForEach(apps, id: \.self) { app in
+                    LCAppBanner(appModel: app, delegate: self, style: .tile)
+                        .frame(height: LCAppTileRootView.tileHeight)
+                }
+                .transition(.scale)
+            }
+        } else {
+            LazyVStack {
+                ForEach(apps, id: \.self) { app in
+                    LCAppBanner(appModel: app, delegate: self)
+                }
+                .transition(.scale)
+            }
+        }
+    }
+
+    // The apps grouped by folder when App Folders is on in Settings. Apps in no folder come last.
+    // While searching or filtering, folders with no matching apps are left out and every folder is open.
+    @ViewBuilder
+    func folderedApps(_ apps: [LCAppModel]) -> some View {
+        let isNarrowed = !searchContext.debouncedQuery.isEmpty || appListFilter != .all
+        let otherApps = apps.filter { folderManager.folder(for: $0) == nil }
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(folderManager.folders, id: \.self) { folder in
+                let folderApps = apps.filter { folderManager.folder(for: $0) == folder }
+                if !isNarrowed || !folderApps.isEmpty {
+                    folderHeader(folder, count: folderApps.count)
+                    if isNarrowed || !folderManager.isCollapsed(folder) {
+                        if folderApps.isEmpty {
+                            Text("lc.appList.folders.emptyTip".loc)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            appCollection(folderApps)
+                        }
+                    }
+                }
+            }
+            if !otherApps.isEmpty {
+                if !folderManager.folders.isEmpty {
+                    Text("lc.appList.folders.other".loc)
+                        .font(.title3.bold())
+                        .padding(.top, 4)
+                }
+                appCollection(otherApps)
+            }
+        }
+        .animation(.easeInOut, value: folderManager.collapsed)
+    }
+
+    func folderHeader(_ folder: String, count: Int) -> some View {
+        Button {
+            folderManager.toggleCollapsed(folder)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "folder.fill")
+                    .foregroundStyle(.secondary)
+                Text(folder)
+                    .font(.title3.bold())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text("\(count)")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(folderManager.isCollapsed(folder) ? 0 : 90))
+            }
+            .padding(.top, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                Task { await renameFolder(folder) }
+            } label: {
+                Label("lc.appList.folders.rename".loc, systemImage: "pencil")
+            }
+            Button(role: .destructive) {
+                folderManager.deleteFolder(folder)
+            } label: {
+                Label("lc.appList.folders.delete".loc, systemImage: "trash")
+            }
+        }
+    }
+
+    func createFolder() async {
+        guard let name = await folderNameInput.open() else {
+            return
+        }
+        folderManager.createFolder(named: name)
+    }
+
+    func renameFolder(_ folder: String) async {
+        guard let name = await folderNameInput.open(initVal: folder) else {
+            return
+        }
+        folderManager.renameFolder(folder, to: name)
+    }
+
     func onOpenWebViewTapped() async {
         guard let urlToOpen = await webViewUrlInput.open(), urlToOpen != "" else {
             return

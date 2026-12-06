@@ -56,6 +56,8 @@ struct LCSettingsView: View {
     @AppStorage("LCStrictHiding", store: LCUtils.appGroupUserDefault) var strictHiding = false
     @AppStorage("dynamicColors", store: LCUtils.appGroupUserDefault) var dynamicColors = true
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false
+    @AppStorage("LCAppGridView", store: LCUtils.appGroupUserDefault) var appGridView = false
+    @AppStorage(LCAppFolderManager.enabledKey, store: LCUtils.appGroupUserDefault) var appFoldersEnabled = false
     
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
@@ -218,6 +220,16 @@ struct LCSettingsView: View {
                     Text("lc.settings.interface".loc)
                 } footer: {
                     Text("lc.settings.dynamicColors.desc".loc)
+                }
+                Section {
+                    Toggle(isOn: $appGridView) {
+                        Text("lc.settings.appGridView".loc)
+                    }
+                    Toggle(isOn: $appFoldersEnabled) {
+                        Text("lc.settings.appFolders".loc)
+                    }
+                } footer: {
+                    Text("lc.settings.appLayoutDesc".loc)
                 }
                 Section{
                     Toggle(isOn: $frameShortIcon) {

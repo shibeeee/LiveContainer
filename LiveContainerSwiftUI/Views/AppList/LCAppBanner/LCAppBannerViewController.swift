@@ -7,6 +7,12 @@ import Foundation
 import SwiftUI
 import UIKit
 
+enum LCAppBannerStyle {
+    case banner
+    // icon and name only, for the icon grid layout
+    case tile
+}
+
 struct LCAppBannerConfiguration {
     let model: LCAppModel
     let dynamicColors: Bool
@@ -17,13 +23,16 @@ struct LCAppBannerConfiguration {
 final class LCAppBannerViewController: UIViewController, UIContextMenuInteractionDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
         
     private let delegate: LCAppBannerDelegate
-    private let bannerView = LCAppBannerRootView()
+    private let style: LCAppBannerStyle
+    private lazy var bannerView = LCAppBannerRootView()
+    private lazy var tileView = LCAppTileRootView()
     private var configuration: LCAppBannerConfiguration
     private var exportTemporaryDirectory: URL?
     
-    init(delegate: LCAppBannerDelegate, config: LCAppBannerConfiguration) {
+    init(delegate: LCAppBannerDelegate, config: LCAppBannerConfiguration, style: LCAppBannerStyle = .banner) {
         self.delegate = delegate
         self.configuration = config
+        self.style = style
         super.init(nibName: nil, bundle: nil)
     }
     
@@ -32,20 +41,32 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
     }
 
     override func loadView() {
-        view = bannerView
+        switch style {
+        case .banner:
+            view = bannerView
+        case .tile:
+            view = tileView
+        }
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        preferredContentSize = CGSize(width: 0, height: LCAppBannerRootView.bannerHeight)
-        bannerView.runControl.addTarget(self, action: #selector(runButtonTapped), for: .touchUpInside)
-        bannerView.addInteraction(UIContextMenuInteraction(delegate: self))
+        switch style {
+        case .banner:
+            preferredContentSize = CGSize(width: 0, height: LCAppBannerRootView.bannerHeight)
+            bannerView.runControl.addTarget(self, action: #selector(runButtonTapped), for: .touchUpInside)
 
-        let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
-        doubleTapGesture.numberOfTapsRequired = 2
-        doubleTapGesture.cancelsTouchesInView = false
-        bannerView.addGestureRecognizer(doubleTapGesture)
+            let doubleTapGesture = UITapGestureRecognizer(target: self, action: #selector(bannerDoubleTapped))
+            doubleTapGesture.numberOfTapsRequired = 2
+            doubleTapGesture.cancelsTouchesInView = false
+            bannerView.addGestureRecognizer(doubleTapGesture)
+        case .tile:
+            preferredContentSize = CGSize(width: 0, height: LCAppTileRootView.tileHeight)
+            // the whole tile is the Run button; settings and the rest are in the long-press menu
+            tileView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tileTapped)))
+        }
+        view.addInteraction(UIContextMenuInteraction(delegate: self))
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -74,13 +95,30 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
     }
 
     private func refreshView() {
-        bannerView.update(
-            model: configuration.model,
-            appInfo: configuration.model.appInfo,
-            dynamicColors: configuration.dynamicColors,
-            darkModeIcon: configuration.darkModeIcon,
-            traitCollection: traitCollection
-        )
+        switch style {
+        case .banner:
+            bannerView.update(
+                model: configuration.model,
+                appInfo: configuration.model.appInfo,
+                dynamicColors: configuration.dynamicColors,
+                darkModeIcon: configuration.darkModeIcon,
+                traitCollection: traitCollection
+            )
+        case .tile:
+            tileView.update(
+                model: configuration.model,
+                appInfo: configuration.model.appInfo,
+                darkModeIcon: configuration.darkModeIcon
+            )
+        }
+    }
+
+    @objc private func tileTapped() {
+        // same as the banner's Run button, which is disabled while signing or running
+        guard !configuration.model.isSigningInProgress, !configuration.model.isAppRunning else {
+            return
+        }
+        runButtonTapped()
     }
 
     @objc private func bannerDoubleTapped(_ gestureRecognizer: UITapGestureRecognizer) {
@@ -179,6 +217,10 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
                     await self?.runApp(multitask: !shouldLaunchInMultitaskMode)
                 }
             })
+        }
+
+        if LCAppFolderManager.isEnabled, !model.uiIsHidden {
+            sectionChildren.append(LCAppFolderManager.shared.moveMenu(for: model, presentingFrom: self))
         }
 
         let addToHomeScreenMenu = UIMenu(
@@ -301,6 +343,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
             let fileManager = FileManager.default
             try fileManager.removeItem(atPath: bundlePath)
             delegate.removeApp(app: configuration.model)
+            LCAppFolderManager.shared.forget(configuration.model)
 
             if shouldRemoveAppFolders {
                 for container in containers {
