@@ -1,0 +1,149 @@
+diff --git a/AltStore/Core/Model/InstalledApp.swift b/AltStore/Core/Model/InstalledApp.swift
+index fafc5f0..5aed939 100644
+--- a/AltStore/Core/Model/InstalledApp.swift
++++ b/AltStore/Core/Model/InstalledApp.swift
+@@ -205,6 +205,12 @@ public class InstalledApp: BaseEntity, InstalledAppProtocol
+             return false
+         }
+         
++        // The user chose to ignore this version; a newer one shows as an update again
++        guard !self.isIgnoringUpdate(to: latestVersion) else
++        {
++            return false
++        }
++        
+         // Get current semantic versions
+         let currentSemVer = SemanticVersion(self.version)
+         let latestSemVer = SemanticVersion(latestVersion.version)
+@@ -351,6 +357,47 @@ public extension InstalledApp
+     }
+ }
+ 
++// Updates the user chose to ignore, by bundle identifier, as "version|build" of the ignored version.
++private let ignoredUpdatesKey = "LCIgnoredAppUpdates"
++
++private func ignoredUpdateID(for appVersion: AppVersion) -> String
++{
++    return "\(appVersion.version)|\(appVersion.buildVersion ?? "")"
++}
++
++public extension InstalledApp
++{
++    private var ignoredUpdates: [String: String] {
++        return UserDefaults.standard.dictionary(forKey: ignoredUpdatesKey) as? [String: String] ?? [:]
++    }
++    
++    func isIgnoringUpdate(to appVersion: AppVersion) -> Bool
++    {
++        return self.ignoredUpdates[self.bundleIdentifier] == ignoredUpdateID(for: appVersion)
++    }
++    
++    // True while the version this app can update to is one the user ignored.
++    var isIgnoringLatestUpdate: Bool {
++        guard let latestVersion = self.storeApp?.latestSupportedVersion else { return false }
++        return self.isIgnoringUpdate(to: latestVersion)
++    }
++    
++    func ignoreLatestUpdate()
++    {
++        guard let latestVersion = self.storeApp?.latestSupportedVersion else { return }
++        var ignoredUpdates = self.ignoredUpdates
++        ignoredUpdates[self.bundleIdentifier] = ignoredUpdateID(for: latestVersion)
++        UserDefaults.standard.set(ignoredUpdates, forKey: ignoredUpdatesKey)
++    }
++    
++    func stopIgnoringUpdates()
++    {
++        var ignoredUpdates = self.ignoredUpdates
++        ignoredUpdates.removeValue(forKey: self.bundleIdentifier)
++        UserDefaults.standard.set(ignoredUpdates, forKey: ignoredUpdatesKey)
++    }
++}
++
+ public extension InstalledApp
+ {
+     @nonobjc class func fetchRequest() -> NSFetchRequest<InstalledApp>
+diff --git a/AltStore/My Apps/MyAppsViewController.swift b/AltStore/My Apps/MyAppsViewController.swift
+index 0721a46..10a6c31 100644
+--- a/AltStore/My Apps/MyAppsViewController.swift	
++++ b/AltStore/My Apps/MyAppsViewController.swift	
+@@ -2062,6 +2062,41 @@ extension MyAppsViewController
+ 
+ extension MyAppsViewController
+ {
++    // "Ignore This Update" while an update is shown, "Stop Ignoring Updates" while one is ignored.
++    private func ignoreUpdateAction(for installedApp: InstalledApp) -> UIAction?
++    {
++        if installedApp.hasUpdate
++        {
++            return UIAction(title: NSLocalizedString("Ignore This Update", comment: ""), image: UIImage(systemName: "bell.slash")) { [weak self] _ in
++                installedApp.ignoreLatestUpdate()
++                self?.reloadUpdates()
++            }
++        }
++        else if installedApp.isIgnoringLatestUpdate
++        {
++            return UIAction(title: NSLocalizedString("Stop Ignoring Updates", comment: ""), image: UIImage(systemName: "bell")) { [weak self] _ in
++                installedApp.stopIgnoringUpdates()
++                self?.reloadUpdates()
++            }
++        }
++        return nil
++    }
++    
++    // Ignoring an update changes InstalledApp.hasUpdate without changing the database, so fetch the updates again.
++    private func reloadUpdates()
++    {
++        do
++        {
++            try self.updatesDataSource.fetchedResultsController.performFetch()
++        }
++        catch
++        {
++            debugLog("[SideStore] Failed to fetch updates: \(error)")
++        }
++        self.collectionView.reloadData()
++        self.update()
++    }
++    
+     private func contextMenu(for installedApp: InstalledApp) -> UIMenu
+     {
+         var actions = [UIMenuElement]()
+@@ -2162,6 +2197,8 @@ extension MyAppsViewController
+             self?.showAppInfo(installedApp)
+         }
+         
++        let ignoreUpdateAction = self.ignoreUpdateAction(for: installedApp)
++        
+         var changeIconActions = [chooseIconAction]
+         if installedApp.hasAlternateIcon
+         {
+@@ -2331,6 +2368,11 @@ extension MyAppsViewController
+         // this way the declaration of the action in the above code doesn't determine the context menu order
+         actions = orderedActions.filter{ action in actions.contains(action)}
+         
++        if let ignoreUpdateAction
++        {
++            actions.append(ignoreUpdateAction)
++        }
++        
+         var title: String?
+                 
+         if let storeApp = installedApp.storeApp, storeApp.isPledgeRequired, !storeApp.isPledged
+@@ -2374,7 +2416,15 @@ extension MyAppsViewController
+         let section = Section(rawValue: indexPath.section)!
+         switch section
+         {
+-        case .updates, .noUpdates: return nil
++        case .noUpdates: return nil
++        case .updates:
++            let installedApp = self.dataSource.item(at: indexPath)
++            guard !AppManager.shared.isActivelyManagingApp(withBundleID: installedApp.bundleIdentifier),
++                  let ignoreUpdateAction = self.ignoreUpdateAction(for: installedApp) else { return nil }
++            
++            return UIContextMenuConfiguration(identifier: indexPath as NSIndexPath, previewProvider: nil) { _ in
++                return UIMenu(title: "", children: [ignoreUpdateAction])
++            }
+         case .activeApps, .inactiveApps:
+             let installedApp = self.dataSource.item(at: indexPath)
+             guard !AppManager.shared.isActivelyManagingApp(withBundleID: installedApp.bundleIdentifier) else { return nil }

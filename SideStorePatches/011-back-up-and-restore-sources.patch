@@ -1,0 +1,210 @@
+diff --git a/AltStore/Sources/SourcesViewController.swift b/AltStore/Sources/SourcesViewController.swift
+index 766ad61..52d2b03 100644
+--- a/AltStore/Sources/SourcesViewController.swift
++++ b/AltStore/Sources/SourcesViewController.swift
+@@ -9,6 +9,7 @@
+ @preconcurrency import UIKit
+ import CoreData
+ import Nuke
++import UniformTypeIdentifiers
+ 
+ @objc(SourcesFooterView)
+ private final class SourcesFooterView: TextCollectionReusableView
+@@ -39,6 +40,9 @@ final class SourcesViewController: UICollectionViewController
+     private var placeholderViewButton: UIButton!
+     private var placeholderViewCenterYConstraint: NSLayoutConstraint!
+     
++    // the file saved by "Save Sources to Files", removed once the picker closes
++    private var sourceBackupFileURL: URL?
++    
+     override func viewDidLoad()
+     {
+         super.viewDidLoad()
+@@ -103,6 +107,7 @@ final class SourcesViewController: UICollectionViewController
+         ])
+ 
+         // self.navigationItem.rightBarButtonItem = self.editButtonItem
++        self.navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: self.makeSourceBackupMenu())
+         
+         NotificationCenter.default.addObserver(self, selector: #selector(SourcesViewController.showInstallingAppToastView(_:)), name: AppManager.willInstallAppFromNewSourceNotification, object: nil)
+         
+@@ -497,3 +502,179 @@ extension SourcesViewController: NSFetchedResultsControllerDelegate
+     }
+ }
+ 
++// Back up and restore the source list (SideStore#1060). The list is plain text with one link per line,
++// the same as LiveContainer's own Sources tab, so a list can be copied between the two.
++extension SourcesViewController: UIDocumentPickerDelegate
++{
++    func makeSourceBackupMenu() -> UIMenu
++    {
++        let copyAction = UIAction(title: NSLocalizedString("Copy Source Links", comment: ""), image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in
++            guard let self else { return }
++            let links = self.addedSourceLinks()
++            UIPasteboard.general.string = links.joined(separator: "\n")
++            Task { await self.presentAlert(title: String(format: NSLocalizedString("Copied %d Source Links", comment: ""), links.count), message: nil) }
++        }
++        
++        let saveAction = UIAction(title: NSLocalizedString("Save Sources to Files", comment: ""), image: UIImage(systemName: "square.and.arrow.down")) { [weak self] _ in
++            self?.saveSourcesToFiles()
++        }
++        
++        let pasteAction = UIAction(title: NSLocalizedString("Add Sources from Clipboard", comment: ""), image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in
++            self?.addSources(fromText: UIPasteboard.general.string ?? "")
++        }
++        
++        let restoreAction = UIAction(title: NSLocalizedString("Restore Sources from File", comment: ""), image: UIImage(systemName: "folder")) { [weak self] _ in
++            guard let self else { return }
++            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.plainText, .text, .json], asCopy: true)
++            picker.delegate = self
++            self.present(picker, animated: true)
++        }
++        
++        return UIMenu(title: NSLocalizedString("Back Up Sources", comment: ""), children: [
++            UIMenu(title: "", options: .displayInline, children: [copyAction, saveAction]),
++            UIMenu(title: "", options: .displayInline, children: [pasteAction, restoreAction]),
++        ])
++    }
++    
++    // Links of the sources the user added. SideStore's default source is always there, so it is left out.
++    private func addedSourceLinks() -> [String]
++    {
++        let fetchRequest = Source.fetchRequest() as NSFetchRequest<Source>
++        fetchRequest.predicate = NSPredicate(format: "%K != %@", #keyPath(Source.identifier), Source.altStoreIdentifier)
++        fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \Source.name, ascending: true)]
++        let sources = (try? DatabaseManager.shared.viewContext.fetch(fetchRequest)) ?? []
++        return sources.map { $0.sourceURL.absoluteString }
++    }
++    
++    private func saveSourcesToFiles()
++    {
++        let links = self.addedSourceLinks()
++        guard !links.isEmpty else {
++            Task { await self.presentAlert(title: NSLocalizedString("No Sources to Save", comment: ""), message: NSLocalizedString("Only sources you added are saved; the default source is always there.", comment: "")) }
++            return
++        }
++        
++        do
++        {
++            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
++            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
++            let fileURL = directory.appendingPathComponent("SideStore Sources.txt")
++            try (links.joined(separator: "\n") + "\n").write(to: fileURL, atomically: true, encoding: .utf8)
++            self.sourceBackupFileURL = fileURL
++            
++            let picker = UIDocumentPickerViewController(forExporting: [fileURL], asCopy: true)
++            picker.delegate = self
++            self.present(picker, animated: true)
++        }
++        catch
++        {
++            self.present(error)
++        }
++    }
++    
++    private func removeSourceBackupFile()
++    {
++        guard let fileURL = self.sourceBackupFileURL else { return }
++        try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
++        self.sourceBackupFileURL = nil
++    }
++    
++    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL])
++    {
++        // the export picker also reports here, with the saved copy
++        if self.sourceBackupFileURL != nil
++        {
++            self.removeSourceBackupFile()
++            return
++        }
++        
++        guard let fileURL = urls.first else { return }
++        do
++        {
++            let text = try String(contentsOf: fileURL, encoding: .utf8)
++            self.addSources(fromText: text)
++        }
++        catch
++        {
++            self.present(error)
++        }
++    }
++    
++    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController)
++    {
++        self.removeSourceBackupFile()
++    }
++    
++    // Adds every http(s) link in the text that isn't added yet, after one confirmation for all of them.
++    private func addSources(fromText text: String)
++    {
++        var seen = Set<String>()
++        let links = text.components(separatedBy: .whitespacesAndNewlines)
++            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",;\"'<>()[]")) }
++            .filter { $0.lowercased().hasPrefix("http://") || $0.lowercased().hasPrefix("https://") }
++            .compactMap { URL(string: $0) }
++            .filter { seen.insert($0.absoluteString.lowercased()).inserted }
++        
++        let existingIDs = Set(((try? DatabaseManager.shared.viewContext.fetch(Source.fetchRequest() as NSFetchRequest<Source>)) ?? []).map { $0.identifier })
++        let newLinks = links.filter { url in
++            guard let sourceID = try? Source.sourceID(from: url) else { return true }
++            return !existingIDs.contains(sourceID)
++        }
++        let alreadyAdded = links.count - newLinks.count
++        
++        Task { @MainActor in
++            guard !newLinks.isEmpty else {
++                let title = links.isEmpty ? NSLocalizedString("No Source Links Found", comment: "") : NSLocalizedString("These Sources Are Already Added", comment: "")
++                await self.presentAlert(title: title, message: nil)
++                return
++            }
++            
++            let title = String(format: NSLocalizedString("Add %d Sources?", comment: ""), newLinks.count)
++            let message = newLinks.map { $0.absoluteString }.joined(separator: "\n") + "\n\n" + NSLocalizedString("Make sure to only add sources that you trust.", comment: "")
++            let action = UIAlertAction(title: NSLocalizedString("Add Sources", comment: ""), style: .default)
++            do
++            {
++                try await self.presentConfirmationAlert(title: title, message: message, primaryAction: action)
++            }
++            catch
++            {
++                return
++            }
++            
++            self.navigationItem.leftBarButtonItem?.isIndicatingActivity = true
++            var added = 0
++            var failed: [String] = []
++            for url in newLinks
++            {
++                do
++                {
++                    let context = DatabaseManager.shared.persistentContainer.newBackgroundContext()
++                    let source = try await AppManager.shared.fetchSource(sourceURL: url, managedObjectContext: context)
++                    guard !(try await source.isAdded()) else { continue }
++                    try await context.performAsync {
++                        try context.save()
++                    }
++                    NotificationCenter.default.post(name: AppManager.didAddSourceNotification, object: source)
++                    added += 1
++                }
++                catch
++                {
++                    failed.append("\(url.absoluteString): \(error.localizedDescription)")
++                }
++            }
++            self.navigationItem.leftBarButtonItem?.isIndicatingActivity = false
++            
++            var lines = [String(format: NSLocalizedString("Added: %d", comment: ""), added)]
++            if alreadyAdded > 0
++            {
++                lines.append(String(format: NSLocalizedString("Already added: %d", comment: ""), alreadyAdded))
++            }
++            if !failed.isEmpty
++            {
++                lines.append(NSLocalizedString("Could not be added:", comment: ""))
++                lines += failed
++            }
++            await self.presentAlert(title: NSLocalizedString("Sources Restored", comment: ""), message: lines.joined(separator: "\n"))
++        }
++    }
++}
