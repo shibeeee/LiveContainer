@@ -1,10 +1,3 @@
-# download openssl
-curl -LO https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.5000/OpenSSL.xcframework.zip
-echo "f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea  OpenSSL.xcframework.zip" | shasum -a 256 -c - || exit 1
-unzip OpenSSL.xcframework.zip
-rm OpenSSL.xcframework.zip
-mv OpenSSL.xcframework Dependencies/OpenSSL.xcframework
-
 # Fork builds: built-in SideStore updates LC from the fork's own AltSource.
 if [ -n "$GITHUB_REPOSITORY" ] && [ "$GITHUB_REPOSITORY" != "LiveContainer/LiveContainer" ]; then
     PLIST=LiveContainer/Info.plist

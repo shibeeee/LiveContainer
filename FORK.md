@@ -212,7 +212,7 @@ SideStore is cached by its commit plus the files in `SideStorePatches/`, so it i
 of those changes.
 
 The build scripts are in [`.github/`](.github):
-- `prepare_dependencies.sh` downloads OpenSSL (checked against a SHA-256), sets the update source, and
+- `prepare_dependencies.sh` sets the update source and
   gives nightlies their version number.
 - `build_github.sh` packages the IPAs (the `dylibify` download is checked against a SHA-256).
 - `build_sidestore.sh` builds SideStore from source with `SideStorePatches/`.

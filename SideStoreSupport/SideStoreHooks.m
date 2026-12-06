@@ -10,6 +10,7 @@
 #import <sys/sysctl.h>
 #import <Security/Security.h>
 #import <objc/message.h>
+#import <sys/utsname.h>
 @import UserNotifications;
 @import UIKit;
 
@@ -190,8 +191,12 @@ static void SSInstallVersionWindow(UIWindowScene *windowScene)
     size_t size = 32;
     char iosBuild[32];
     sysctlbyname("kern.osversion", iosBuild, &size, NULL, 0);
+    
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    
     bool isPhone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
-    NSString* allVersionString = [NSString stringWithFormat:isPhone ? @"LC %@, SS %@\niOS %@ (%s), sign-in fix on" : @"LC %@, SS %@, iOS %@ (%s), sign-in fix on", LCVersion, SSVersion, osVersion, iosBuild];
+    NSString* allVersionString = [NSString stringWithFormat:isPhone ? @"LC %@, SS %@\niOS %@ (%s), %s, sign-in fix on" : @"LC %@, SS %@, iOS %@ (%s), %s, sign-in fix on", LCVersion, SSVersion, osVersion, iosBuild, systemInfo.machine];
 
     UILabel* versionLabel = [UILabel new];
     versionLabel.translatesAutoresizingMaskIntoConstraints = NO;
