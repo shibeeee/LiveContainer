@@ -144,6 +144,7 @@ jobs:
           done
       - name: Close the build failure issue
         run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" = true ] || exit 0
           for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'in:title "Nightly build failed"' --json number --jq '.[].number'); do
             gh issue close --repo "$GITHUB_REPOSITORY" "$n" --comment "Fixed: $RUN_URL published $NIGHTLY_VERSION."
           done
@@ -162,6 +163,11 @@ jobs:
       - name: Open or update an issue
         run: |
           title="Nightly build failed"
+          # The failed run already makes GitHub email about it; an issue is added when issues are on.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != true ]; then
+            echo "::error title=$title::The nightly build or release failed. The previous nightly is still published."
+            exit 0
+          fi
           n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
           if [ -n "$n" ]; then
             gh issue comment --repo "$GITHUB_REPOSITORY" "$n" --body "Failed again: $RUN_URL"

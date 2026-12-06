@@ -9,7 +9,8 @@ On top of the official project, this fork:
 1. **Fixes Apple ID sign-in in the built-in SideStore**, which has failed with HTTP 503 since
    2026-11-20, and adds a one-tap **Repair SideStore Sign-In**.
 2. **Builds SideStore from source** with a small set of fixes, instead of bundling the prebuilt nightly.
-3. **Fixes several LiveContainer bugs** and adds a few conveniences (listed below).
+3. **Fixes several LiveContainer and SideStore bugs** and adds a few features, such as an icon grid
+   and folders for My Apps, ignoring an app update, and backing up SideStore's sources (listed below).
 4. **Keeps itself up to date.** It merges new LiveContainer commits, rebuilds when LiveContainer or
    SideStore change, and publishes builds that the built-in SideStore installs as updates.
 
@@ -31,8 +32,9 @@ Each release also has a standalone `LiveContainer.ipa` without SideStore.
 1. Download `LiveContainer+SideStore.ipa` from the table above.
 2. Install it with [iloader](https://github.com/nab138/iloader) (Import IPA) or your usual sideloading tool.
 3. Open the built-in SideStore, sign out, and sign in again with your Apple Account.
-4. If an older LiveContainer source from the official project is listed in SideStore, remove it so it
-   doesn't offer the official build over this one.
+4. The sources earlier builds had built in are removed automatically. If you added the official
+   LiveContainer source yourself, remove it in SideStore's Sources tab so it doesn't offer the official
+   build over this one.
 
 ## Updates
 
@@ -42,7 +44,7 @@ The built-in SideStore checks this fork's source for new LiveContainer builds:
 https://github.com/shibeeee/LiveContainer/releases/download/nightly/apps_fork.json
 ```
 
-- Every nightly gets a higher version number than the last (for example `3.8.14006`), so SideStore
+- Every nightly gets a higher version number than the last (for example `3.8.15019`), so SideStore
   always offers the newest one. Its update screen lists what changed since the previous nightly.
 - LiveContainer's Settings shows **Update Available** when a newer nightly is out; tap it to open
   SideStore and install it from My Apps.
@@ -102,9 +104,6 @@ What this fork fixes in automatic refresh:
   ([SideStore#1772](https://github.com/SideStore/SideStore/issues/1772),
   [#1789](https://github.com/SideStore/SideStore/issues/1789)). Those errors now say to use Repair
   SideStore Sign-In instead of showing only the code.
-- Updating or refreshing LiveContainer from the built-in SideStore finishes on its own. It used to move to
-  the home screen and then wait until you swiped LiveContainer away in the app switcher, because
-  LiveContainer keeps running in the background for its guest apps.
 - The anisette server list can no longer end up empty after resetting SideStore's settings
   ([SideStore#1788](https://github.com/SideStore/SideStore/issues/1788)), which matters now that Repair
   switches to remote servers.
@@ -117,6 +116,18 @@ What this fork fixes in automatic refresh:
 - App downloads that drop partway are retried, and an incomplete download or server error page is reported
   as such instead of "Archive appears to be corrupt"
   ([SideStore#1757](https://github.com/SideStore/SideStore/issues/1757)).
+- **Ignore an update:** touch and hold an update in My Apps, or the app itself, and choose **Ignore This
+  Update**. That version leaves Updates, the badge and update notifications until a newer one comes out.
+  **Stop Ignoring Updates** in the app's menu brings it back
+  ([SideStore#220](https://github.com/SideStore/SideStore/issues/220)).
+- **Back up and restore sources:** the **⋯** menu in SideStore's Sources tab copies your source links or
+  saves them to Files, and adds every link found in the clipboard or in a file after one confirmation
+  ([SideStore#1060](https://github.com/SideStore/SideStore/issues/1060)). The list is one link per line,
+  the same as LiveContainer's own Sources tab, so a list can be moved between the two.
+- Updating or refreshing LiveContainer from the built-in SideStore finishes on its own. It used to move to
+  the home screen and then wait until you swiped LiveContainer away in the app switcher, because
+  LiveContainer keeps running in the background for its guest apps. The first update into a build with
+  this fix can still need one swipe, since the build doing the installing is the one that needs it.
 - Refreshing LiveContainer no longer fails with "context.targetAppBundle is nil" after an update
   ([SideStore#1763](https://github.com/SideStore/SideStore/issues/1763)), and its icon shows again in My Apps.
   SideStore's copy of its own app could be deleted during startup, kept half-written after being closed, or
@@ -133,6 +144,14 @@ What this fork fixes in automatic refresh:
   update screen and Copy Diagnostics then say the patches are missing.
 
 ### LiveContainer
+- **Icon Grid** (off by default, Settings → Interface): My Apps shows each app as its icon and name.
+  Tap an icon to run the app; touch and hold it for the same menu as the banner, including its settings
+  ([LiveContainer#632](https://github.com/LiveContainer/LiveContainer/issues/632)).
+- **App Folders** (off by default, Settings → Interface): group My Apps into named folders
+  ([#283](https://github.com/LiveContainer/LiveContainer/issues/283)). Touch and hold an app and choose
+  **Move to Folder**, or create a folder from the sort menu. Tap a folder's name to collapse it, and touch
+  and hold it to rename or delete it. Folders only change how the list is shown: deleting one moves its
+  apps back to the main list, and hidden apps stay in their own section. Works with Icon Grid.
 - **Multitask windows:** a terminated native window has a **Restart App** button, and "Skip terminated
   screen" and "Restart app automatically" work for native windows too
   ([LiveContainer#1741](https://github.com/LiveContainer/LiveContainer/issues/1741)). A maximized window
@@ -166,8 +185,12 @@ What this fork fixes in automatic refresh:
 | Expiry reminder | A notification the day before LiveContainer expires |
 | Refresh All Apps (for automations) | Shortcuts app → LiveContainer |
 | Show filter | Apps tab → sort menu (top right) → Show |
+| Icon Grid, App Folders | Settings → Interface |
+| New Folder | Apps tab → sort menu (top right), or long-press an app → Move to Folder |
+| Ignore This Update, Stop Ignoring Updates | SideStore → My Apps → long-press an update or an app |
+| Copy, save, add or restore SideStore's sources | SideStore → Sources → ⋯ (top right) |
 | Back Up Data Folder | Long-press an app in the Apps tab |
-| Copy Source Links, Add Sources from Clipboard | Sources tab → ⋯ (top right) |
+| Copy Source Links, Add Sources from Clipboard | LiveContainer's Sources tab → ⋯ (top right) |
 | A link that opens one app directly | Long-press an app → Add to Home Screen → Copy Launch URL (use it with Shortcuts' Open URLs action) |
 | Restart App | The "This app has been terminated" screen of a native multitask window |
 | Skip terminated screen, Restart app automatically | Settings → Multitask |
@@ -178,23 +201,27 @@ What this fork fixes in automatic refresh:
   ([#729](https://github.com/LiveContainer/LiveContainer/issues/729)) and apps that find no windows in
   multitask ([#1195](https://github.com/LiveContainer/LiveContainer/issues/1195)): the cause couldn't be
   confirmed without a device, so they are left as in the official build.
-- Crashes on iOS 27.2 betas and iPhone 18 Pro
-  ([#1745](https://github.com/LiveContainer/LiveContainer/issues/1745),
-  [#1735](https://github.com/LiveContainer/LiveContainer/issues/1735)) need crash logs. For #1735,
-  Reset Symbol Offsets has helped some users: tap the version text at the bottom of Settings five
-  times to show the developer options, where it is listed.
+- The microphone not working in apps inside multitask windows
+  ([#1781](https://github.com/LiveContainer/LiveContainer/issues/1781)) is still open upstream with no
+  known cause.
 
 ## How the automation works
 
 | Workflow | When | What it does |
 |---|---|---|
 | [`sync.yml`](.github/workflows/sync.yml) | Every hour, or by hand | Merges new commits from LiveContainer/LiveContainer into `main`. Starts a release when `main` (anything but Markdown files), SideStore's source or the SideStore nightly changed since the last release. |
-| [`fork-release.yml`](.github/workflows/fork-release.yml) | Started by `sync.yml`, or by hand | Builds both IPAs, writes the AltSource (`apps_fork.json`) and `build-info.json`, publishes the `nightly` release and a `build-<version>` copy, and removes builds older than the last 5. With **stable** ticked it also publishes a full `v<version>` release marked Latest. If it fails, it opens a "Nightly build failed" issue (which emails you); the next successful build closes it. |
-| [`build.yml`](.github/workflows/build.yml) | Every push that changes more than Markdown files | Builds both IPAs as workflow artifacts and runs the sign-in fix test. Publishes nothing in this fork. These test builds keep the official version number, which is lower than any nightly, so installing one never stops SideStore from offering the next nightly. |
+| [`fork-release.yml`](.github/workflows/fork-release.yml) | Started by `sync.yml`, or by hand | Builds both IPAs, writes the AltSource (`apps_fork.json`) and `build-info.json`, publishes the `nightly` release and a `build-<version>` copy, and removes builds older than the last 5. With **stable** ticked it also publishes a full `v<version>` release marked Latest. |
+| [`build.yml`](.github/workflows/build.yml) | Every push to `main` that changes more than Markdown files, or by hand on other branches | Builds both IPAs as workflow artifacts and runs the sign-in fix test. Publishes nothing in this fork. These test builds keep the official version number, which is lower than any nightly, so installing one never stops SideStore from offering the next nightly. |
 
-If merging upstream conflicts, or upstream changes files in `.github/workflows` (which the workflow token
-is not allowed to push), the sync opens an issue here with the commands to merge by hand. Builds keep
-using the last merged version until then.
+When something needs attention, the run fails, so GitHub emails you about it, and the run's summary page
+says why:
+- **The sync can't merge upstream** because of conflicts, or because upstream changed files in
+  `.github/workflows` (which the workflow token is not allowed to push). Merge `upstream/main` into `main`
+  by hand and push. Builds keep using the last merged version until then.
+- **A release build failed.** The previous nightly stays published.
+
+If issues are turned on for this repository, both also open an issue, and a successful build closes the
+build failure one. Issues are off here, so the emails are the alert.
 
 GitHub doesn't guarantee scheduled runs: under load it delays or skips them, which is why the sync runs
 hourly. It also pauses scheduled workflows in repositories with no activity for 60 days. If updates stop, open the
@@ -207,7 +234,7 @@ release. Pushing to `main` builds both IPAs as artifacts with "Xcode - Build"; o
 you run that workflow on them by hand. Builds run on
 GitHub's `xcode-27` macOS runner and need no secrets.
 
-A build takes about 8 minutes when SideStore has to be compiled, and should take about 3 minutes otherwise: the built
+A build takes about 10–12 minutes when SideStore has to be compiled, and about 3 minutes otherwise: the built
 SideStore is cached by its commit plus the files in `SideStorePatches/`, so it is only recompiled when one
 of those changes.
 
@@ -235,8 +262,12 @@ The build scripts are in [`.github/`](.github):
   refreshed the profile for the reporter of
   [LiveContainer#1759](https://github.com/LiveContainer/LiveContainer/issues/1759). The expiry banner and
   reminder give you warning before this happens.
-- **"Failed to refresh … context.targetAppBundle is nil":** fixed in builds newer than 3.8.14010. Update, open SideStore
-  once, then refresh again.
+- **LiveContainer or the built-in SideStore crashes right after opening:** tap the version text at the
+  bottom of Settings five times to show the developer options, and tap **Reset Symbol Offsets**. That
+  fixed it for users on iPhone 18 Pro
+  ([LiveContainer#1735](https://github.com/LiveContainer/LiveContainer/issues/1735)). If SideStore
+  crashes on an iOS beta, reinstall LiveContainer with iloader
+  ([#1745](https://github.com/LiveContainer/LiveContainer/issues/1745)).
 - **A nightly misbehaves:** install the previous `build-<version>` release with iloader.
 - **Reporting a problem:** tap **Copy Diagnostics** in LiveContainer's Settings and include the result.
 
