@@ -171,6 +171,9 @@ What this fork fixes in automatic refresh:
 - **Update check** in Settings ([#336](https://github.com/LiveContainer/LiveContainer/issues/336)).
 - **Sources:** the **⋯** menu in the Sources tab copies all your source links, or adds every source link
   on the clipboard at once ([#1749](https://github.com/LiveContainer/LiveContainer/issues/1749)).
+- Installing an IPA from the share sheet no longer fails the first time with "Failed to resolve shared
+  IPA bookmark" because a bookmark left over from an earlier install pointed at a deleted file
+  ([#1792](https://github.com/LiveContainer/LiveContainer/issues/1792)).
 - **Back Up Data Folder** in an app's long-press menu copies its data folder to Files.
 - **Copy Diagnostics** in Settings copies LiveContainer, iOS, device and SideStore versions for bug
   reports. Nothing about your account is included.
@@ -211,7 +214,7 @@ What this fork fixes in automatic refresh:
 |---|---|---|
 | [`sync.yml`](.github/workflows/sync.yml) | Every hour, or by hand | Merges new commits from LiveContainer/LiveContainer into `main`. Starts a release when `main` (anything but Markdown files), SideStore's source or the SideStore nightly changed since the last release. |
 | [`fork-release.yml`](.github/workflows/fork-release.yml) | Started by `sync.yml`, or by hand | Builds both IPAs, writes the AltSource (`apps_fork.json`) and `build-info.json`, publishes the `nightly` release and a `build-<version>` copy, and removes builds older than the last 5. With **stable** ticked it also publishes a full `v<version>` release marked Latest. |
-| [`build.yml`](.github/workflows/build.yml) | Every push to `main` that changes more than Markdown files, or by hand on other branches | Builds both IPAs as workflow artifacts and runs the sign-in fix test. Publishes nothing in this fork. These test builds keep the official version number, which is lower than any nightly, so installing one never stops SideStore from offering the next nightly. |
+| [`build.yml`](.github/workflows/build.yml) | Called by `fork-release.yml`, or by hand on any branch. A push to `main` only runs the sign-in fix test, since the release build covers it | Builds both IPAs as workflow artifacts and runs the sign-in fix test. Publishes nothing in this fork. These test builds keep the official version number, which is lower than any nightly, so installing one never stops SideStore from offering the next nightly. |
 
 When something needs attention, the run fails, so GitHub emails you about it, and the run's summary page
 says why:
@@ -230,8 +233,8 @@ Actions tab and re-enable "Fork - Sync Upstream".
 ## Build it yourself
 
 Run "Fork - Build and Release Nightly" from the Actions tab; tick **stable** to also publish a full
-release. Pushing to `main` builds both IPAs as artifacts with "Xcode - Build"; other branches build when
-you run that workflow on them by hand. Builds run on
+release. To only test a branch, run "Xcode - Build" on it by hand: it builds both IPAs as artifacts and
+publishes nothing. Builds run on
 GitHub's `xcode-27` macOS runner and need no secrets.
 
 A build takes about 10–12 minutes when SideStore has to be compiled, and about 3 minutes otherwise: the built

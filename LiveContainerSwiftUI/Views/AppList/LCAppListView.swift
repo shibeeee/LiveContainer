@@ -1093,20 +1093,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             var didStartAccessing = false
             if !fm.isReadableFile(atPath: installUrl.path),
                let bookmarkData = LCUtils.appGroupUserDefault.data(forKey: "LCLaunchExtensionFileBookmark") {
-                do {
-                    var isStale = false
-                    let resolvedURL = try URL(
-                        resolvingBookmarkData: bookmarkData,
-                        options: URL.BookmarkResolutionOptions(rawValue: 1 << 10),
-                        relativeTo: nil,
-                        bookmarkDataIsStale: &isStale
-                    )
+                // Use the share extension's bookmark once. One left from an earlier share can point at a file
+                // that was already installed and deleted; then fall through and try the URL itself (#1792).
+                LCUtils.appGroupUserDefault.removeObject(forKey: "LCLaunchExtensionFileBookmark")
+                var isStale = false
+                if let resolvedURL = try? URL(
+                    resolvingBookmarkData: bookmarkData,
+                    options: URL.BookmarkResolutionOptions(rawValue: 1 << 10),
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                ) {
                     installUrl = resolvedURL
                     didStartAccessing = resolvedURL.startAccessingSecurityScopedResource()
-                } catch {
-                    errorInfo =  "Failed to resolve shared IPA bookmark: \(error.localizedDescription)"
-                    errorShow = true
-                    return
                 }
             }
 

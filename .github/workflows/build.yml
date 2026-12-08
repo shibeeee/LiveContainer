@@ -35,6 +35,9 @@ jobs:
 
   build:
     name: Build using xcodebuild command
+    # In forks, a push to main is built by the release build that sync.yml or a manual run starts,
+    # so don't also build it here (that duplicate used to be cancelled, which emailed a "cancelled" alert).
+    if: github.repository == 'LiveContainer/LiveContainer' || github.event_name != 'push'
     runs-on: xcode-27
     env:
       scheme: LiveContainer
