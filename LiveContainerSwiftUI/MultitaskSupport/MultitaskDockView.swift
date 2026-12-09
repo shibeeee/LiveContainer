@@ -132,7 +132,8 @@ class AppInfoProvider {
     
     @Published var apps: [DockAppModel] = []
     @Published var isVisible: Bool = false
-    @Published @objc var isCollapsed: Bool = false
+    // Optionally start collapsed, so maximized windows open without a window bar (#1785).
+    @Published @objc var isCollapsed: Bool = LCUtils.appGroupUserDefault.bool(forKey: "LCDockStartCollapsed")
     @Published var isDockHidden: Bool = false
     @Published var settingsChanged: Bool = false
 

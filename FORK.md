@@ -166,6 +166,9 @@ What this fork fixes in automatic refresh:
   ([#1473](https://github.com/LiveContainer/LiveContainer/issues/1473)). The hidden dock swipes back in
   reliably when several windows are open
   ([#1683](https://github.com/LiveContainer/LiveContainer/issues/1683)).
+- **Start with Dock Collapsed** (Settings → Multitask): the dock starts collapsed each launch, so
+  maximized windows open with no window bar
+  ([#1785](https://github.com/LiveContainer/LiveContainer/issues/1785)).
 - **App list:** a **Show** menu inside the sort menu filters All, Shared, Private or JIT apps
   ([#1573](https://github.com/LiveContainer/LiveContainer/issues/1573)). It resets to All each launch.
 - **Update check** in Settings ([#336](https://github.com/LiveContainer/LiveContainer/issues/336)).
@@ -196,7 +199,7 @@ What this fork fixes in automatic refresh:
 | Copy Source Links, Add Sources from Clipboard | LiveContainer's Sources tab → ⋯ (top right) |
 | A link that opens one app directly | Long-press an app → Add to Home Screen → Copy Launch URL (use it with Shortcuts' Open URLs action) |
 | Restart App | The "This app has been terminated" screen of a native multitask window |
-| Skip terminated screen, Restart app automatically | Settings → Multitask |
+| Skip terminated screen, Restart app automatically, Start with Dock Collapsed | Settings → Multitask |
 | Bring to Front, Minimize, Close | Long-press an app in the multitask dock |
 
 ### Known issues not fixed here
