@@ -160,6 +160,8 @@ static NSError *signFile(NSURL *url, NSDictionary *parameters) {
 
 static void fixMachO(NSURL *file) {
     LCParseMachO(file.fileSystemRepresentation, NO, ^(const char *path, struct mach_header_64 *header, int fd, void *filePtr, uint64_t sliceSize) {
+        // Load commands below assume a 64-bit header; leave 32-bit (armv7) slices alone.
+        if(header->magic != MH_MAGIC_64) return;
         struct load_command *command = (struct load_command *)((uint8_t*)header + sizeof(struct mach_header_64));
         for(int i = 0; i < header->ncmds; i++) {
             if (command->cmd == LC_CODE_SIGNATURE) {

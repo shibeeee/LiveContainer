@@ -177,6 +177,9 @@ What this fork fixes in automatic refresh:
 - Installing an IPA from the share sheet no longer fails the first time with "Failed to resolve shared
   IPA bookmark" because a bookmark left over from an earlier install pointed at a deleted file
   ([#1792](https://github.com/LiveContainer/LiveContainer/issues/1792)).
+- Upstream's signing fix for malformed code signatures (#1794) read the size of each slice in
+  multi-architecture binaries the wrong way round, which could damage them during signing. The fork
+  reads it correctly and leaves 32-bit slices alone.
 - **Back Up Data Folder** in an app's long-press menu copies its data folder to Files.
 - **Copy Diagnostics** in Settings copies LiveContainer, iOS, device and SideStore versions for bug
   reports. Nothing about your account is included.
