@@ -838,6 +838,9 @@ extension LCSettingsView {
             if let fromSource = Bundle.main.object(forInfoDictionaryKey: "LCSideStoreFromSource") as? Bool {
                 lines.append("SideStore built from source with patches: \(fromSource ? "yes" : "no")")
             }
+            if let skipped = Bundle.main.object(forInfoDictionaryKey: "LCSideStoreSkippedPatches") as? String {
+                lines.append("SideStore patches left out: \(skipped)")
+            }
         }
         if let source = Bundle.main.object(forInfoDictionaryKey: "LCUpdateSourceURL") as? String {
             lines.append("Update source: \(source)")

@@ -149,8 +149,10 @@ What this fork fixes in automatic refresh:
 - This fork's source is the only one set up by default: the sources earlier builds had built in (upstream
   LiveContainer's and SideStore's) are removed once, so Browse and Updates only offer this fork's
   LiveContainer. You can still add other sources yourself.
-- If the source build ever fails, the prebuilt SideStore nightly is used. The release notes, SideStore's
-  update screen and Copy Diagnostics then say the patches are missing.
+- If a patch stops applying after a SideStore change, only that patch is left out and SideStore is still
+  built from current source; the release notes, SideStore's update screen and Copy Diagnostics name it.
+  Only if the source build itself fails is the prebuilt SideStore nightly used, and they then say the
+  patches are missing.
 
 ### LiveContainer
 - **Icon Grid** (off by default, Settings → Interface): My Apps shows each app as its icon and name.

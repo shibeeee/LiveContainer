@@ -47,7 +47,11 @@ prebuilt SideStore used when the source build fails.
 
 ## When a patch stops applying
 
-If upstream SideStore changes make a patch fail, the build falls back to the prebuilt SideStore nightly
-without these patches. The build run shows a warning, and the release notes, SideStore's update screen and
-Copy Diagnostics in LiveContainer's Settings say the patches are missing. Update the patch against the new
-source to fix it.
+If upstream SideStore changes make a patch fail to apply, that patch is left out and SideStore is still
+built from the current source with the others. The build run shows a warning naming it, and the release
+notes, SideStore's update screen and Copy Diagnostics in LiveContainer's Settings list it. Update the patch
+against the new source to bring it back.
+
+Only if the source build itself fails (for example a compile error) does the build fall back to the
+prebuilt SideStore nightly, without any of these patches. The same places then say the patches are
+missing. That nightly can be weeks older than the source, so fix the build soon.

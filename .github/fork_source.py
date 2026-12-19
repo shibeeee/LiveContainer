@@ -37,6 +37,8 @@ def main():
     changes = os.environ.get("CHANGES", "").strip()
     if info.get("LCSideStoreFromSource", True):
         sidestore = f"SideStore source: {os.environ.get('SIDESTORE_SOURCE', 'unknown')[:7]}, with this fork's patches"
+        if info.get("LCSideStoreSkippedPatches"):
+            sidestore += f" except {info['LCSideStoreSkippedPatches']}, which no longer apply"
     else:
         sidestore = "Warning: SideStore could not be built from source, so this build has the prebuilt SideStore without this fork's patches."
     description = "\n".join(part for part in [
@@ -99,6 +101,7 @@ def main():
         with open(github_env, "a") as f:
             f.write(f"NIGHTLY_VERSION={version}\n")
             f.write(f"SIDESTORE_FROM_SOURCE={str(info.get('LCSideStoreFromSource', True)).lower()}\n")
+            f.write(f"SIDESTORE_SKIPPED_PATCHES={info.get('LCSideStoreSkippedPatches', '')}\n")
 
 
 if __name__ == "__main__":

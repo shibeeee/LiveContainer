@@ -19,17 +19,31 @@ fi
 git submodule update --init --recursive --depth 1
 echo "SideStore source: $(git rev-parse HEAD)"
 
-for patch in "$ROOT"/SideStorePatches/*.patch; do
-    [ -e "$patch" ] || continue
-    echo "Applying $(basename "$patch")"
-    git apply --3way --whitespace=nowarn "$patch"
-done
+# Patches that no longer apply (upstream changed the same code) are skipped and listed in
+# <output>.skipped-patches, instead of failing the source build: the fallback, the prebuilt nightly,
+# can be much older than the source. Each applied patch is committed so a failed one is undone alone.
+SKIPPED="$OUT.skipped-patches"
+: > "$SKIPPED"
+apply_patches() { # <repository> <patch folder> <name prefix>
+    local patch name
+    for patch in "$2"/*.patch; do
+        [ -e "$patch" ] || continue
+        name="$3$(basename "$patch")"
+        echo "Applying $name"
+        if git -C "$1" apply --3way --whitespace=nowarn "$patch"; then
+            git -C "$1" add -A
+            git -C "$1" -c user.name=ci -c user.email=ci@localhost commit --quiet --no-verify --allow-empty -m "$name"
+        else
+            echo "::warning title=SideStore patch skipped::$name no longer applies to SideStore's source, so this build doesn't have it. Update the patch."
+            git -C "$1" reset --quiet --hard HEAD
+            git -C "$1" clean -fdq
+            echo "$name" >> "$SKIPPED"
+        fi
+    done
+}
+apply_patches . "$ROOT/SideStorePatches" ""
 # patches for SideSign, the signing library SideStore builds from its Dependencies/SideSign submodule
-for patch in "$ROOT"/SideStorePatches/SideSign/*.patch; do
-    [ -e "$patch" ] || continue
-    echo "Applying SideSign/$(basename "$patch")"
-    git -C Dependencies/SideSign apply --3way --whitespace=nowarn "$patch"
-done
+apply_patches Dependencies/SideSign "$ROOT/SideStorePatches/SideSign" "SideSign/"
 
 # Same binary artifacts SideStore's own CI pre-fetches for Swift Package Manager
 # (SwiftPM still checks them against the checksums in the package manifests).

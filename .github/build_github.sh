@@ -46,6 +46,7 @@ CACHED_SIDESTORE=../sidestore-cache/SideStore.ipa
 if [ -n "$GITHUB_REPOSITORY" ] && [ "$GITHUB_REPOSITORY" != "LiveContainer/LiveContainer" ] && [ -f "$CACHED_SIDESTORE" ]; then
     # same SideStore commit and patches as a previous build (see the cache step in build.yml)
     cp "$CACHED_SIDESTORE" SideStore.ipa
+    cp "$CACHED_SIDESTORE.skipped-patches" SideStore.ipa.skipped-patches 2>/dev/null || true
     echo "Using cached SideStore built from source"
     SIDESTORE_FROM_SOURCE=true
 elif [ -n "$GITHUB_REPOSITORY" ] && [ "$GITHUB_REPOSITORY" != "LiveContainer/LiveContainer" ] \
@@ -54,13 +55,14 @@ elif [ -n "$GITHUB_REPOSITORY" ] && [ "$GITHUB_REPOSITORY" != "LiveContainer/Liv
     SIDESTORE_FROM_SOURCE=true
     if [ -n "$SIDESTORE_CACHE_KEY" ]; then
         mkdir -p ../sidestore-cache && cp SideStore.ipa "$CACHED_SIDESTORE"
+        cp SideStore.ipa.skipped-patches "$CACHED_SIDESTORE.skipped-patches" 2>/dev/null || true
     fi
 else
     SIDESTORE_FROM_SOURCE=false
     if [ -n "$GITHUB_REPOSITORY" ] && [ "$GITHUB_REPOSITORY" != "LiveContainer/LiveContainer" ]; then
         echo "::warning title=SideStore source build failed::Using the prebuilt SideStore nightly instead, so SideStorePatches are not in this build."
     fi
-    rm -f SideStore.ipa
+    rm -f SideStore.ipa SideStore.ipa.skipped-patches
     wget https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa
 fi
 # record which SideStore went into this build
@@ -94,6 +96,11 @@ ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/
 
 # record whether SideStore was built from source with SideStorePatches (read by fork_source.py and Copy Diagnostics)
 /usr/libexec/PlistBuddy -c "Add :LCSideStoreFromSource bool $SIDESTORE_FROM_SOURCE" ./Payload/LiveContainer.app/Info.plist
+# and which patches had to be left out because they no longer apply
+SKIPPED_PATCHES=$(paste -sd ',' tmp/SideStore.ipa.skipped-patches 2>/dev/null | sed 's/,/, /g')
+if [ -n "$SKIPPED_PATCHES" ]; then
+    /usr/libexec/PlistBuddy -c "Add :LCSideStoreSkippedPatches string $SKIPPED_PATCHES" ./Payload/LiveContainer.app/Info.plist
+fi
 
 # package
 zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"

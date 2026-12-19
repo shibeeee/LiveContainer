@@ -92,6 +92,10 @@ jobs:
         run: |
           if [ "$SIDESTORE_FROM_SOURCE" = true ]; then
             sidestore="SideStore source: ${SIDESTORE_SOURCE:0:7} (LiveContainer/SideStore, with SideStorePatches applied)"
+            if [ -n "$SIDESTORE_SKIPPED_PATCHES" ]; then
+              sidestore="$sidestore
+          Warning: these SideStore patches no longer apply and are not in this build: $SIDESTORE_SKIPPED_PATCHES"
+            fi
           else
             sidestore="Warning: SideStore could not be built from source, so this build has the prebuilt SideStore without SideStorePatches."
           fi
