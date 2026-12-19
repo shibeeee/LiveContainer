@@ -1,0 +1,20 @@
+diff --git a/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
+index 970338f8..07db6cff 100644
+--- a/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
+@@ -76,6 +76,15 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
+             try FileManager.default.copyItem(at: fileURL, to: appBundleURL)
+         }
+         
++        // A bundled Watch app keeps its original bundle IDs, so iOS refuses to install the whole app
++        // (InvalidCompanionAppBundleIdentifier / WatchKitAppBundleIDNotPrefixed, SideStore#1830). It could
++        // not be signed for the watch here anyway, so leave it out and install the iPhone app.
++        let watchAppsURL = appBundleURL.appendingPathComponent("Watch")
++        if FileManager.default.fileExists(atPath: watchAppsURL.path) {
++            try FileManager.default.removeItem(at: watchAppsURL)
++            self.debugLog("[ResignAppOperation] Removed bundled Watch app(s) from \(appBundleURL.lastPathComponent)")
++        }
++        
+         guard let appBundle = ALTApplication(fileURL: appBundleURL) else {
+             throw OperationError.missingAppBundle(reason: "Could not load bundle at '\(appBundleURL.lastPathComponent)'")
+         }

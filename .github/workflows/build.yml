@@ -111,7 +111,7 @@ jobs:
           echo "key=sidestore-ipa-$commit-${{ hashFiles('SideStorePatches/**', '.github/build_sidestore.sh') }}" >> $GITHUB_OUTPUT
       - name: Reuse SideStore built from the same source
         if: github.repository != 'LiveContainer/LiveContainer' && steps.sidestore.outputs.commit != ''
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: sidestore-cache
           key: ${{ steps.sidestore.outputs.key }}

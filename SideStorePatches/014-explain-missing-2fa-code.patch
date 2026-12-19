@@ -1,0 +1,16 @@
+diff --git a/SideStore/Handlers/SignInFlowHandler.swift b/SideStore/Handlers/SignInFlowHandler.swift
+index c8d2ef02..c4d6aecb 100644
+--- a/SideStore/Handlers/SignInFlowHandler.swift
++++ b/SideStore/Handlers/SignInFlowHandler.swift
+@@ -247,7 +247,10 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {
+                                  isTrustedDevice: Bool) async throws -> TwoFactorResponse
+     {
+         return try await withCheckedThrowingContinuation { continuation in
+-            let alertController = UIAlertController(title: title, message: nil, preferredStyle: .alert)
++            // The code prompt on this iPhone may never appear, for example when SideStore runs inside
++            // LiveContainer (SideStore#1814). Settings can always show a code for the Apple Account.
++            let message = isTrustedDevice ? NSLocalizedString("No code? On a device signed in to this Apple Account, open Settings, tap your name, then Sign-In & Security, and tap Get Verification Code (under Two-Factor Authentication on some iOS versions).", comment: "") : nil
++            let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
+             var observer: NSObjectProtocol?
+             alertController.addTextField { (textField) in
+                 textField.autocorrectionType = .no

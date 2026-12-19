@@ -1,0 +1,20 @@
+diff --git a/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift b/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
+index e0e23996..c89aa880 100644
+--- a/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
+@@ -116,9 +116,13 @@ class FetchProvisioningProfilesOperation: BasePipelineOperation<InstallAppOperat
+             }
+             
+             // Teams match if installedApp.team has same identifier as team (or team is nil)
+-            // AND installedApp.resignedBundleIdentifier actually contains the team's identifier.
++            // AND installedApp.resignedBundleIdentifier actually contains the team's identifier,
++            // or the app was installed with "Append Team ID" unchecked (its resigned ID has no team suffix).
++            // Without the second case, refreshing such an app registered "<id>.<TEAMID>" instead of
++            // renewing "<id>", so the installed app was never renewed and expired (SideStore#1831).
++            let installedWithoutTeamID = installedApp.resignedBundleIdentifier == (installedApp.customBundleIdentifier ?? installedApp.bundleIdentifier)
+             let teamsMatch = (installedApp.team?.identifier == team.identifier || installedApp.team == nil)
+-                             && installedApp.resignedBundleIdentifier.contains(team.identifier)
++                             && (installedApp.resignedBundleIdentifier.contains(team.identifier) || installedWithoutTeamID)
+             
+             self.verboseLog("[FetchProvisioningProfiles] preferredBundleID check: app=\(targetAppBundle.bundleIdentifier), installedResignedID=\(installedApp.resignedBundleIdentifier), installedTeam=\(installedApp.team?.identifier ?? "nil"), targetTeam=\(team.identifier), teamsMatch=\(teamsMatch)")
+ 

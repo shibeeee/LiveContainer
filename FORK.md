@@ -137,6 +137,15 @@ What this fork fixes in automatic refresh:
   ([SideStore#1800](https://github.com/SideStore/SideStore/issues/1800)).
 - Moving an old pairing file to its new name no longer deletes it when SideStore can't read or copy it
   ([SideStore#1801](https://github.com/SideStore/SideStore/issues/1801)).
+- Refreshing an app installed with **Append Team ID** unchecked renews that app again. It used to register a
+  new App ID with the team ID added, so the installed app was never renewed and expired after 7 days
+  ([SideStore#1831](https://github.com/SideStore/SideStore/issues/1831)).
+- Apps that bundle an Apple Watch app install again, without the Watch app, instead of failing with
+  InvalidCompanionAppBundleIdentifier or WatchKitAppBundleIDNotPrefixed
+  ([SideStore#1830](https://github.com/SideStore/SideStore/issues/1830)).
+- When the verification code goes to your Apple devices, the code entry says where to get one if no prompt
+  appears: Settings → your name → Sign-In & Security → Get Verification Code
+  ([SideStore#1814](https://github.com/SideStore/SideStore/issues/1814)).
 - This fork's source is the only one set up by default: the sources earlier builds had built in (upstream
   LiveContainer's and SideStore's) are removed once, so Browse and Updates only offer this fork's
   LiveContainer. You can still add other sources yourself.
@@ -223,8 +232,11 @@ When something needs attention, the run fails, so GitHub emails you about it, an
 says why:
 - **The sync can't merge upstream** because of conflicts, or because upstream changed files in
   `.github/workflows` (which the workflow token is not allowed to push). Merge `upstream/main` into `main`
-  by hand and push. Builds keep using the last merged version until then.
-- **A release build failed.** The previous nightly stays published.
+  by hand and push. Builds keep using the last merged version until then. This fails one run per new
+  upstream commit; the hourly runs after it pass with a warning instead of emailing again.
+- **A release build failed.** The previous nightly stays published. The next hourly sync tries again
+  (a Mac that GitHub never started is a common one-off). After two failed builds of the same commit it
+  stops retrying until `main` changes, so a broken build doesn't email every hour.
 
 If issues are turned on for this repository, both also open an issue, and a successful build closes the
 build failure one. Issues are off here, so the emails are the alert.

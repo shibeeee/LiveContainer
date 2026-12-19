@@ -62,7 +62,7 @@ jobs:
       - name: Check whether this merge problem was already reported
         id: reported
         if: steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .sync-reported
           key: sync-reported-${{ steps.merge.outputs.result }}-${{ steps.merge.outputs.upstream }}
@@ -77,7 +77,7 @@ jobs:
 
       - name: Save that this merge problem was reported
         if: (steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows') && steps.reported.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .sync-reported
           key: sync-reported-${{ steps.merge.outputs.result }}-${{ steps.merge.outputs.upstream }}
