@@ -107,6 +107,9 @@ What this fork fixes in automatic refresh:
 - The anisette server list can no longer end up empty after resetting SideStore's settings
   ([SideStore#1788](https://github.com/SideStore/SideStore/issues/1788)), which matters now that Repair
   switches to remote servers.
+- When the selected anisette server is down (for example HTTP 502 Bad Gateway), SideStore tries its own
+  server next, then the others, and stays on the one that works. Before, it often stopped at the
+  failing server. If every server fails, the error names each server and how it failed.
 
 ### SideStore
 - Built from [LiveContainer/SideStore](https://github.com/LiveContainer/SideStore) (branch
@@ -192,6 +195,10 @@ What this fork fixes in automatic refresh:
 - **Copy Diagnostics** in Settings copies LiveContainer, iOS, device and SideStore versions for bug
   reports. Nothing about your account is included.
 - A light haptic tap when you press Run.
+- **Custom app icon (hidden):** touch and hold the version text at the bottom of Settings for a second,
+  then choose a photo and crop it. SideStore opens and re-signs LiveContainer with it, the same as its
+  own Change Icon option. Go to the Home Screen when it finishes so LiveContainer can restart. The icon
+  stays on later updates; **Use Default Icon** in the same menu puts the original back.
 
 ### Where to find things
 
@@ -212,6 +219,7 @@ What this fork fixes in automatic refresh:
 | Restart App | The "This app has been terminated" screen of a native multitask window |
 | Skip terminated screen, Restart app automatically, Start with Dock Collapsed | Settings → Multitask |
 | Bring to Front, Minimize, Close | Long-press an app in the multitask dock |
+| Custom app icon (hidden) | Settings → touch and hold the version text at the bottom |
 
 ### Known issues not fixed here
 - Status bar not hiding in full-screen multitask
@@ -273,8 +281,11 @@ The build scripts are in [`.github/`](.github):
 - **-22410 when signing in:** the saved anisette data no longer matches. Use **Repair SideStore
   Sign-In**, then sign in again.
 - **401 from the PTM/TK endpoint, -45063 or -45061:** On-Device Anisette is being rejected. Use **Repair
-  SideStore Sign-In**, which switches to remote anisette servers. If it still fails, pick the JKcoxson Mac
-  server in SideStore's Anisette Servers and turn off Auto Rotation there, then repair again.
+  SideStore Sign-In**, which switches to remote anisette servers.
+- **Anisette server errors such as HTTP 502 Bad Gateway:** the selected server is down. SideStore now
+  moves to another server by itself (its own server first) and keeps using the one that works. If every
+  server fails, the error lists each one; check your connection and turn off other VPNs. Keep **Enable
+  Auto Rotation** on in SideStore's Anisette Servers, or it can only use the server you picked.
 - **Other sign-in errors (403):** these come from account state. Use **Repair SideStore Sign-In**, and
   check the Apple ID signs in on appleid.apple.com.
 - **"LiveContainer is no longer available" after 7 days although automations ran:** reinstall

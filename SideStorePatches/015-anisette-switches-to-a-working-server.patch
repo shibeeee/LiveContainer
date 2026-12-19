@@ -1,0 +1,139 @@
+diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Anisette/AnisetteProvider.swift
+index b5064cb2..bfb45e74 100644
+--- a/SideStore/Core/Anisette/AnisetteProvider.swift
++++ b/SideStore/Core/Anisette/AnisetteProvider.swift
+@@ -32,47 +32,107 @@ enum AnisetteProvider {
+             throw AnisetteError.noServersConfigured
+         }
+ 
++        restoreAutoRotationOnce()
++
+         let lastServer = UserDefaults.standard.menuAnisetteURL
+         let startIndex = servers.firstIndex(where: { $0.absoluteString == lastServer }) ?? 0
+ 
++        // LiveContainer fork: try the selected server first. If it fails, try SideStore's own server next
++        // (the most reliable one), then the rest in list order, and keep using whichever one works.
++        var order = [servers[startIndex]]
++        if !UserDefaults.standard.disableAnisetteRotation {
++            let sideStoreHost = URL(string: AppConstants.Anisette.Servers.defaultServerURL)?.host
++            if let sideStoreServer = servers.first(where: { $0.host == sideStoreHost }), !order.contains(sideStoreServer) {
++                order.append(sideStoreServer)
++            }
++            for offset in 1..<servers.count {
++                let server = servers[(startIndex + offset) % servers.count]
++                if !order.contains(server) { order.append(server) }
++            }
++        }
++
+         let provider = SideSign.AnisetteDataManager.shared
+         let existingBlob = AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+         let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+         let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
+ 
+-        let (anisetteData, newAdiBlob) = try await provider.fetchAnisetteDataWithFailover(
+-            servers: UserDefaults.standard.disableAnisetteRotation ? [servers[startIndex]] : servers,
+-            startIndex: startIndex,
+-            identifier: identifier,
+-            existingAdiBlob: existingBlob,
+-            headers: headers,
+-            onError: { error in
+-                if let anisetteError = error as? SideSign.AnisetteError,
+-                   case .outdatedV1Server(let serverURL, _) = anisetteError {
+-                    if UserDefaults.standard.defaultServerURL == serverURL.absoluteString {
+-                        return true
+-                    }
+-                    if let handler = handler {
+-                        let shouldContinue = try await handler.warnOutdatedAnisetteServer()
+-                        if shouldContinue {
+-                            UserDefaults.standard.defaultServerURL = serverURL.absoluteString
+-                        }
+-                        return shouldContinue
++        let onError: @Sendable (Error) async throws -> Bool = { error in
++            if let anisetteError = error as? SideSign.AnisetteError,
++               case .outdatedV1Server(let serverURL, _) = anisetteError {
++                if UserDefaults.standard.defaultServerURL == serverURL.absoluteString {
++                    return true
++                }
++                if let handler = handler {
++                    let shouldContinue = try await handler.warnOutdatedAnisetteServer()
++                    if shouldContinue {
++                        UserDefaults.standard.defaultServerURL = serverURL.absoluteString
+                     }
++                    return shouldContinue
++                }
++            }
++            return false
++        }
++
++        var failures: [(server: URL, error: Error)] = []
++        for server in order {
++            do {
++                let (anisetteData, newAdiBlob) = try await provider.fetchAnisetteData(
++                    mode: .remote(server: server),
++                    identifier: identifier,
++                    existingAdiBlob: existingBlob,
++                    headers: headers,
++                    onError: onError
++                )
++                UserDefaults.standard.menuAnisetteURL = server.absoluteString
++                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(server.absoluteString)")
++                if let freshBlob = newAdiBlob {
++                    AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
+                 }
+-                return false
+-            },
+-            onSuccess: { successfulServer in
+-                UserDefaults.standard.menuAnisetteURL = successfulServer.absoluteString
+-                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(successfulServer.absoluteString)")
++                return anisetteData
++            } catch {
++                debugLog("[AnisetteProvider] Anisette server \(server.absoluteString) failed: \(error.localizedDescription)")
++                failures.append((server, error))
+             }
+-        )
++        }
++
++        if failures.count == 1 { throw failures[0].error }
++        throw AllAnisetteServersFailed(failures: failures)
++    }
++
++    /// LiveContainer fork: the fork's docs used to suggest turning Auto Rotation off, which stopped SideStore
++    /// from moving to another server when the selected one went down. Turn it back on once; it can be
++    /// turned off again in Anisette Servers.
++    private static func restoreAutoRotationOnce() {
++        let key = "LCForkAnisetteRotationRestored"
++        guard !UserDefaults.standard.bool(forKey: key) else { return }
++        UserDefaults.standard.set(true, forKey: key)
++        UserDefaults.standard.disableAnisetteRotation = false
++    }
++}
++
++/// LiveContainer fork: name every server that was tried and how it failed, instead of only the last one.
++private struct AllAnisetteServersFailed: LocalizedError {
++    let failures: [(server: URL, error: Error)]
+ 
+-        if let freshBlob = newAdiBlob {
+-            AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
++    var errorDescription: String? {
++        let shown = failures.prefix(6).map { "\($0.server.host ?? $0.server.absoluteString): \(Self.reason(for: $0.error))" }
++        var text = "No anisette server worked (tried \(failures.count)).\n" + shown.joined(separator: "\n")
++        if failures.count > shown.count {
++            text += "\nand \(failures.count - shown.count) more"
+         }
++        return text + "\n\nCheck your internet connection and turn off other VPNs, then try again. If every server fails the same way, they may be down for a while."
++    }
+ 
+-        return anisetteData
++    private static func reason(for error: Error) -> String {
++        if let anisetteError = error as? SideSign.AnisetteError,
++           case .badServerResponse(let statusCode, let payload) = anisetteError {
++            if statusCode > 0 {
++                return "HTTP \(statusCode) " + HTTPURLResponse.localizedString(forStatusCode: statusCode)
++            }
++            return String(payload.prefix(80))
++        }
++        let firstLine = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? "\(error)"
++        return String(firstLine.prefix(80))
+     }
+ }
+ 

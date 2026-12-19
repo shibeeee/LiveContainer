@@ -1,0 +1,146 @@
+diff --git a/AltStore/My Apps/MyAppsViewController.swift b/AltStore/My Apps/MyAppsViewController.swift
+index 10a6c318..5c4f7583 100644
+--- a/AltStore/My Apps/MyAppsViewController.swift	
++++ b/AltStore/My Apps/MyAppsViewController.swift	
+@@ -108,6 +108,7 @@ class MyAppsViewController: UICollectionViewController
+         self.prototypeUpdateCell.contentView.translatesAutoresizingMaskIntoConstraints = false
+         
+         self.collectionView.register(UpdateCollectionViewCell.nib, forCellWithReuseIdentifier: "UpdateCell")
++        NotificationCenter.default.addObserver(self, selector: #selector(MyAppsViewController.applyIconFromLiveContainer), name: .lcPendingAppIcon, object: nil)
+         self.collectionView.register(UpdatesCollectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "UpdatesHeader")
+         self.collectionView.register(InstalledAppsCollectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "ActiveAppsHeader")
+         self.collectionView.register(InstalledAppsCollectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "InactiveAppsHeader")
+@@ -196,6 +197,8 @@ class MyAppsViewController: UICollectionViewController
+             self.pendingImportURL = nil
+             self.presentImportDialog(for: pendingURL)
+         }
++
++        self.applyIconFromLiveContainer()
+     }
+     
+     override func viewWillDisappear(_ animated: Bool)
+@@ -2959,3 +2962,43 @@ extension MyAppsViewController {
+         self.resign(installedApp)
+     }
+ }
++
++/// LiveContainer fork: LiveContainer's hidden App Icon option (long-press the version in its Settings) passes a
++/// photo, or "" for the default icon, through SideStoreHooks.m. Apply it with SideStore's own Change Icon, which
++/// re-signs LiveContainer, and keep it on later updates like any custom icon.
++extension Notification.Name {
++    static let lcPendingAppIcon = Notification.Name("LCPendingAppIconNotification")
++}
++
++extension MyAppsViewController
++{
++    @objc func applyIconFromLiveContainer()
++    {
++        guard self.viewIfLoaded?.window != nil,
++              let request = UserDefaults.standard.string(forKey: "LCPendingAppIcon") else { return }
++        UserDefaults.standard.removeObject(forKey: "LCPendingAppIcon")
++
++        guard let installedApp = InstalledApp.fetchAltStore(in: DatabaseManager.shared.viewContext) else {
++            debugLog("[MyAppsViewController] No LiveContainer entry for the requested app icon")
++            return
++        }
++
++        if request.isEmpty
++        {
++            guard installedApp.hasAlternateIcon else {
++                ToastView(text: NSLocalizedString("LiveContainer already uses its default icon", comment: ""), detailText: nil).show(in: self)
++                return
++            }
++            self.changeIcon(for: installedApp, to: nil)
++            return
++        }
++
++        let fileURL = URL(fileURLWithPath: request)
++        defer { try? FileManager.default.removeItem(at: fileURL) }
++        guard let data = try? Data(contentsOf: fileURL), let image = UIImage(data: data) else {
++            debugLog("[MyAppsViewController] Could not read the app icon LiveContainer passed at \(request)")
++            return
++        }
++        self.changeIcon(for: installedApp, to: image)
++    }
++}
+diff --git a/AltStore/TabBarController.swift b/AltStore/TabBarController.swift
+index 83d6fb4e..11c6889d 100644
+--- a/AltStore/TabBarController.swift
++++ b/AltStore/TabBarController.swift
+@@ -35,6 +35,7 @@ final class TabBarController: UITabBarController
+         NotificationCenter.default.addObserver(self, selector: #selector(TabBarController.importApp(_:)), name: AppDelegate.importAppDeepLinkNotification, object: nil)
+         NotificationCenter.default.addObserver(self, selector: #selector(TabBarController.presentSources(_:)), name: AppDelegate.addSourceDeepLinkNotification, object: nil)
+         NotificationCenter.default.addObserver(self, selector: #selector(TabBarController.openErrorLog(_:)), name: ToastView.openErrorLogNotification, object: nil)
++        NotificationCenter.default.addObserver(self, selector: #selector(TabBarController.importApp(_:)), name: .lcPendingAppIcon, object: nil)
+     }
+     
+     override func viewDidLoad() 
+@@ -47,6 +48,12 @@ final class TabBarController: UITabBarController
+         
+         let sourcesNavigationController = self.viewControllers![Tab.sources.rawValue] as! UINavigationController
+         self.sourcesViewController = sourcesNavigationController.viewControllers.first as? SourcesViewController
++
++        // LiveContainer fork: an app icon from LiveContainer is applied in My Apps.
++        if UserDefaults.standard.string(forKey: "LCPendingAppIcon") != nil
++        {
++            self.selectedIndex = Tab.myApps.rawValue
++        }
+     }
+     
+     override func viewDidAppear(_ animated: Bool)
+diff --git a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
+index 8900e4cc..db68d90b 100644
+--- a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
+@@ -27,6 +27,9 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+         
+         guard let alternateIconURL = self.context.alternateIconURL,
+               FileManager.default.fileExists(atPath: alternateIconURL.path) else {
++            // LiveContainer fork: Remove Icon re-signs the copy that still has the custom icon, so put back the
++            // icon entries saved when it was set.
++            try Self.restoreOriginalIcons(in: appBundle.fileURL)
+             self.setProgress(100)
+             return appBundle.fileURL
+         }
+@@ -57,15 +60,17 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+         var parser = try InfoPlistParser(plistURL: plistURL)
+         
+         // Backup original CFBundleIcons if not already backed up
+-        if parser.rawDictionary["CFBundleIcons~original"] == nil {
+-            parser.set(value: parser.rawDictionary["CFBundleIcons"], for: "CFBundleIcons~original")
+-        }
+-        if parser.rawDictionary["CFBundleIcons~ipad~original"] == nil {
+-            parser.set(value: parser.rawDictionary["CFBundleIcons~ipad"], for: "CFBundleIcons~ipad~original")
++        // LiveContainer fork: an empty dictionary records that the key wasn't there, so it isn't backed up later
++        // with the custom icon in it. The top-level CFBundleIconName points iOS at the asset catalog's icon,
++        // and on iPad CFBundleIcons~ipad wins, so both have to change too.
++        for key in ["CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName"] where parser.rawDictionary[key + "~original"] == nil {
++            parser.set(value: parser.rawDictionary[key] ?? [String: String](), for: key + "~original")
+         }
+         
+         let iconDictionary: [String: any Sendable] = ["CFBundlePrimaryIcon": ["CFBundleIconFiles": [iconName]]]
+         parser.set(value: iconDictionary, for: "CFBundleIcons")
++        parser.set(value: iconDictionary, for: "CFBundleIcons~ipad")
++        parser.set(value: nil, for: "CFBundleIconName")
+         
+         self.setProgress(90)
+         try parser.write(to: plistURL)
+@@ -73,4 +78,18 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+         self.setProgress(100)
+         return appBundle.fileURL
+     }
++
++    private static func restoreOriginalIcons(in appBundleURL: URL) throws {
++        let plistURL = InfoPlistParser.resolveInfoPlistURL(for: appBundleURL)
++        var parser = try InfoPlistParser(plistURL: plistURL)
++        let keys = ["CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName"]
++        guard keys.contains(where: { parser.rawDictionary[$0 + "~original"] != nil }) else { return }
++        for key in keys {
++            guard let original = parser.rawDictionary[key + "~original"] else { continue }
++            let wasMissing = (original as? [String: Any])?.isEmpty == true
++            parser.set(value: wasMissing ? nil : original, for: key)
++            parser.set(value: nil, for: key + "~original")
++        }
++        try parser.write(to: plistURL)
++    }
+ }

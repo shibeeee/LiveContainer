@@ -76,6 +76,8 @@ struct LCSettingsView: View {
     @EnvironmentObject private var sharedModel : SharedModel
     
     @State private var isViewAppeared = false
+    @State private var appIconOptionsShow = false
+    @State private var appIconPickerShow = false
     
     let storeName = LCUtils.getStoreName()
     
@@ -391,6 +393,12 @@ struct LCSettingsView: View {
                         .onTapGesture(count: 5) {
                             sharedModel.developerMode = true
                         }
+                        // LiveContainer fork: hidden App Icon option
+                        .onLongPressGesture(minimumDuration: 1) {
+                            if UserDefaults.sideStoreExist() {
+                                appIconOptionsShow = true
+                            }
+                        }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .background(Color(UIColor.systemGroupedBackground))
@@ -458,6 +466,29 @@ struct LCSettingsView: View {
             .alert("lc.common.error".loc, isPresented: $errorShow){
             } message: {
                 Text(errorInfo)
+            }
+            .confirmationDialog("lc.settings.appIcon".loc, isPresented: $appIconOptionsShow, titleVisibility: .visible) {
+                Button("lc.settings.appIconChoose".loc) {
+                    // let the dialog finish closing before the picker opens
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        appIconPickerShow = true
+                    }
+                }
+                Button("lc.settings.appIconDefault".loc) {
+                    requestAppIcon(nil)
+                }
+                Button("lc.common.cancel".loc, role: .cancel) {}
+            } message: {
+                Text("lc.settings.appIconDesc".loc)
+            }
+            .sheet(isPresented: $appIconPickerShow) {
+                LCAppIconPicker { image in
+                    appIconPickerShow = false
+                    if let image {
+                        requestAppIcon(image)
+                    }
+                }
+                .ignoresSafeArea()
             }
             .alert("lc.common.success".loc, isPresented: $successShow){
             } message: {
@@ -794,6 +825,44 @@ struct LCSettingsView: View {
 }
 
 extension LCSettingsView {
+    // LiveContainer fork: hidden App Icon option (long-press the version below). SideStore re-signs LiveContainer
+    // with the photo using its own Change Icon: SideStoreHooks.m passes the request on and SideStore patch 016
+    // applies it in My Apps. An empty request goes back to the default icon.
+    func requestAppIcon(_ image: UIImage?) {
+        var request = ""
+        if let image {
+            guard let groupURL = LCSharedUtils.appGroupPath() else {
+                errorInfo = "lc.settings.appIconNoAppGroup".loc
+                errorShow = true
+                return
+            }
+            // square, opaque, and large enough for every icon size SideStore makes from it
+            let side: CGFloat = 512
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let icon = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { context in
+                UIColor.black.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+                let scale = max(side / max(image.size.width, 1), side / max(image.size.height, 1))
+                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+            }
+            let fileURL = groupURL.appendingPathComponent("LCPendingAppIcon.png")
+            do {
+                guard let data = icon.pngData() else { throw CocoaError(.fileWriteUnknown) }
+                try data.write(to: fileURL, options: .atomic)
+            } catch {
+                errorInfo = error.localizedDescription
+                errorShow = true
+                return
+            }
+            request = fileURL.path
+        }
+        LCUtils.appGroupUserDefault.set(request, forKey: "LCPendingAppIcon")
+        LCUtils.openSideStore()
+    }
+
     static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
@@ -846,5 +915,40 @@ extension LCSettingsView {
             lines.append("Update source: \(source)")
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+/// LiveContainer fork: photo picker with the system's square crop, for the hidden App Icon option.
+private struct LCAppIconPicker: UIViewControllerRepresentable {
+    let onFinish: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .photoLibrary
+        picker.allowsEditing = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onFinish: onFinish)
+    }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onFinish: (UIImage?) -> Void
+
+        init(onFinish: @escaping (UIImage?) -> Void) {
+            self.onFinish = onFinish
+        }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onFinish((info[.editedImage] ?? info[.originalImage]) as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            onFinish(nil)
+        }
     }
 }

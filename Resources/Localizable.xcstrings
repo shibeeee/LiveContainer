@@ -33130,6 +33130,56 @@
           }
         }
       }
+    },
+    "lc.settings.appIcon" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Icon"
+          }
+        }
+      }
+    },
+    "lc.settings.appIconChoose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Photo"
+          }
+        }
+      }
+    },
+    "lc.settings.appIconDefault" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Default Icon"
+          }
+        }
+      }
+    },
+    "lc.settings.appIconDesc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SideStore opens and re-signs LiveContainer with the new icon. When it finishes, go to the Home Screen so LiveContainer can restart. The icon stays on later updates."
+          }
+        }
+      }
+    },
+    "lc.settings.appIconNoAppGroup" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LiveContainer can't reach its app group, so it can't pass the photo to SideStore."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

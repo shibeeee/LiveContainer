@@ -272,6 +272,19 @@ static void LCRepairSideStoreSignInIfRequested(void) {
     [NSUserDefaults.standardUserDefaults setBool:NO forKey:@"useOnDeviceAnisette"];
 }
 
+// Hidden App Icon option (long-press the version in LiveContainer's Settings): LiveContainer stores the path of
+// the chosen photo in its app group, or "" for the default icon. Hand it to SideStore, whose My Apps applies it
+// with its own Change Icon (SideStore patch 016). This runs inside SideStore, so standardUserDefaults is
+// SideStore's own settings.
+static void LCPassAppIconRequestToSideStore(void) {
+    NSUserDefaults* shared = NSUserDefaults.lcSharedDefaults;
+    NSString* request = [shared stringForKey:@"LCPendingAppIcon"];
+    if (![request isKindOfClass:NSString.class]) return;
+    [shared removeObjectForKey:@"LCPendingAppIcon"];
+    [NSUserDefaults.standardUserDefaults setObject:request forKey:@"LCPendingAppIcon"];
+    [NSNotificationCenter.defaultCenter postNotificationName:@"LCPendingAppIconNotification" object:nil];
+}
+
 void installSideStoreHooks(void) {
 
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));
@@ -291,6 +304,7 @@ void installSideStoreHooks(void) {
     
     // before SideStore reads its keychain; SideStore may open as a LiveProcess when apps launch in multitask
     LCRepairSideStoreSignInIfRequested();
+    LCPassAppIconRequestToSideStore();
     
     if (!NSUserDefaults.isLiveProcess) {
         // add escape button
@@ -312,6 +326,8 @@ void installSideStoreHooks(void) {
             if ([scene isKindOfClass:UIWindowScene.class]) {
                 SSInstallVersionWindow((UIWindowScene *)scene);
             }
+            // SideStore may already be open when LiveContainer passes an icon
+            LCPassAppIconRequestToSideStore();
         }];
         
         
