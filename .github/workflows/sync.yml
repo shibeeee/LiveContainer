@@ -2,7 +2,8 @@ name: Fork - Sync Upstream
 
 # Every hour: merge new commits from LiveContainer/LiveContainer into this fork's main,
 # and rebuild when upstream, SideStore's source or its nightly changed since the last
-# fork release. Opens an issue on this fork when a merge needs a person.
+# fork release. When a merge needs a person, the run fails once per upstream commit
+# (GitHub emails about failed runs) and opens an issue if issues are turned on.
 
 on:
   schedule:
@@ -56,8 +57,33 @@ jobs:
           fi
           echo "upstream=$(git rev-parse upstream/main)" >> $GITHUB_OUTPUT
 
-      - name: Ask for a manual merge
+      # Remember which upstream commits were already reported, so a conflict that waits for a
+      # manual merge fails (and emails) once instead of every hour.
+      - name: Check whether this merge problem was already reported
+        id: reported
         if: steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows'
+        uses: actions/cache/restore@v4
+        with:
+          path: .sync-reported
+          key: sync-reported-${{ steps.merge.outputs.result }}-${{ steps.merge.outputs.upstream }}
+
+      - name: Note a merge problem that was already reported
+        if: steps.reported.outputs.cache-hit == 'true'
+        run: echo "::warning title=Upstream sync still needs a manual merge::LiveContainer/LiveContainer@${{ steps.merge.outputs.upstream }} was reported in an earlier run. Builds keep using the last merged version."
+
+      - name: Mark this merge problem as reported
+        if: (steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows') && steps.reported.outputs.cache-hit != 'true'
+        run: mkdir -p .sync-reported && echo "${{ steps.merge.outputs.upstream }}" > .sync-reported/upstream
+
+      - name: Save that this merge problem was reported
+        if: (steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows') && steps.reported.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .sync-reported
+          key: sync-reported-${{ steps.merge.outputs.result }}-${{ steps.merge.outputs.upstream }}
+
+      - name: Ask for a manual merge
+        if: (steps.merge.outputs.result == 'conflict' || steps.merge.outputs.result == 'workflows') && steps.reported.outputs.cache-hit != 'true'
         run: |
           title="Upstream sync needs a manual merge"
           if [ "${{ steps.merge.outputs.result }}" = conflict ]; then
@@ -115,8 +141,14 @@ jobs:
               n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow fork-release.yml --status "$status" --json databaseId --jq length)
               busy=$((busy + n))
             done
+            # a build that failed twice on this exact commit is broken, not unlucky (a runner that
+            # never started counts once): stop retrying every hour until main changes
+            failed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow fork-release.yml --commit "$head" \
+              --limit 2 --json conclusion --jq '[.[] | select(.conclusion == "failure")] | length')
             if [ "$busy" -gt 0 ]; then
               echo "A fork release build is already queued or running, not starting another."
+            elif [ "$failed" -ge 2 ]; then
+              echo "::warning title=Not retrying the release::The last two fork release builds of $head failed. Fix main or start Fork - Build and Release Nightly by hand."
             else
               echo "rebuild=true" >> $GITHUB_OUTPUT
             fi

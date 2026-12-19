@@ -44,7 +44,7 @@ The built-in SideStore checks this fork's source for new LiveContainer builds:
 https://github.com/shibeeee/LiveContainer/releases/download/nightly/apps_fork.json
 ```
 
-- Every nightly gets a higher version number than the last (for example `3.8.15019`), so SideStore
+- Every nightly gets a higher version number than the last (for example `3.8.16026`), so SideStore
   always offers the newest one. Its update screen lists what changed since the previous nightly.
 - LiveContainer's Settings shows **Update Available** when a newer nightly is out; tap it to open
   SideStore and install it from My Apps.
@@ -177,9 +177,6 @@ What this fork fixes in automatic refresh:
 - Installing an IPA from the share sheet no longer fails the first time with "Failed to resolve shared
   IPA bookmark" because a bookmark left over from an earlier install pointed at a deleted file
   ([#1792](https://github.com/LiveContainer/LiveContainer/issues/1792)).
-- Upstream's signing fix for malformed code signatures (#1794) read the size of each slice in
-  multi-architecture binaries the wrong way round, which could damage them during signing. The fork
-  reads it correctly and leaves 32-bit slices alone.
 - **Back Up Data Folder** in an app's long-press menu copies its data folder to Files.
 - **Copy Diagnostics** in Settings copies LiveContainer, iOS, device and SideStore versions for bug
   reports. Nothing about your account is included.
