@@ -364,11 +364,7 @@ class LCAppModel: ObservableObject, Hashable {
                             return
                         }
                         Task {
-                            if let scriptData = self.jitLaunchScriptJs, !scriptData.isEmpty {
-                                await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: scriptData, appName: self.appInfo.displayName())
-                            } else {
-                                await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: nil, appName: self.appInfo.displayName())
-                            }
+                            await self.enableJITForMultitask(pid: pidNumber.intValue)
                             continuation.resume()
                         }
                     }
@@ -397,6 +393,14 @@ class LCAppModel: ObservableObject, Hashable {
 
         await MainActor.run {
             isAppRunning = false
+        }
+    }
+    
+    func enableJITForMultitask(pid: Int) async {
+        if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
+            await delegate?.jitLaunch(withPID: pid, withScript: scriptData, appName: appInfo.displayName())
+        } else {
+            await delegate?.jitLaunch(withPID: pid, withScript: nil, appName: appInfo.displayName())
         }
     }
     

@@ -535,7 +535,10 @@ static NSString* const LCMultitaskScaleKey = @"LCMultitaskScale";
         self.navigationBar.hidden = hideWindowBar;
         
         // Update safe area insets
-        if(self.isMaximized) {
+        if(self.isMaximized && self.isAppExited) {
+            // the scene is gone, so its settings block never runs; keep the bar out of the status bar area here
+            [self updateMaximizedFrameWithSettings:nil];
+        } else if(self.isMaximized) {
             self.appSceneVC.shouldSkipDebounceOnce = YES;
             __weak typeof(self) weakSelf = self;
             [self.appSceneVC updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {

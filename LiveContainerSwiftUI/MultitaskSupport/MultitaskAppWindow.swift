@@ -169,7 +169,7 @@ struct MultitaskAppWindow: View {
                 }
             }
             
-        } else if skipTerminatedScreen, appInfo != nil {
+        } else if skipTerminatedScreen, isVirtualWindowMode || errorMessage == nil, appInfo != nil {
             Color.clear
                 .ignoresSafeArea(.all, edges: .all)
                 .onAppear {
@@ -177,10 +177,15 @@ struct MultitaskAppWindow: View {
                     if !isVirtualWindowMode {
                         // native window: restart in this window, unless it is closing or the app keeps crashing right after launch
                         guard !sceneDisconnected else { return }
-                        if restartTerminatedApp && Date().timeIntervalSince(launchedAt) > 2 {
-                            restartInPlace()
-                        } else {
-                            requestSceneDestruction(isManual: false)
+                        let ranLongEnough = Date().timeIntervalSince(launchedAt) > 2
+                        // a launch error arrives just after the exit; if there is one, the terminated screen shows it instead
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            guard errorMessage == nil else { return }
+                            if restartTerminatedApp && ranLongEnough {
+                                restartInPlace()
+                            } else {
+                                requestSceneDestruction(isManual: false)
+                            }
                         }
                         return
                     }
@@ -239,10 +244,19 @@ struct MultitaskAppWindow: View {
         }
     }
     
-    private func restartInPlace() {
+    @MainActor private func restartInPlace() {
         errorMessage = nil
         pid = 0
         launchedAt = Date()
+        if #available(iOS 17.4, *), let appInfo,
+           let appModel = MultitaskRelaunchManager.lookupAppModel(bundleId: appInfo.bundleId),
+           appModel.appInfo.isJITNeeded || appModel.appInfo.is32bit {
+            // the new process needs JIT enabled again, as in LCAppModel.runApp
+            DataManager.shared.model.pidCallback = { pid, error in
+                guard error == nil else { return }
+                Task { await appModel.enableJITForMultitask(pid: pid.intValue) }
+            }
+        }
         show = true
     }
     
@@ -310,7 +324,7 @@ class MultitaskRelaunchManager: NSObject {
         }
     }
     
-    @MainActor private static func lookupAppModel(bundleId: String) -> LCAppModel? {
+    @MainActor fileprivate static func lookupAppModel(bundleId: String) -> LCAppModel? {
         let sharedModel = DataManager.shared.model
         if let app = sharedModel.apps.first(where: { $0.appInfo.relativeBundlePath == bundleId }) {
             return app

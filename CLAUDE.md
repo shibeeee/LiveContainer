@@ -75,8 +75,7 @@ Commits that only touch Markdown don't trigger a build.
 ## Open threads (2026-12-21)
 
 - Latest release: v3.8.16027. Upstream LiveContainer `8db9124` and SideStore `6c257ac` are both in it.
-- Waiting to hear from the owner whether these work on the device: anisette switching servers by itself
-  (patch 015), and the hidden custom app icon (patch 016, long-press the version text in Settings).
-- Not yet reviewed for bugs: the fork's changes in `DecoratedAppSceneViewController.m`,
-  `MultitaskAppWindow.swift`, `MultitaskDockView.swift`, `LCAppSortManager.swift` and
-  `LCAltStoreSourcesView.swift`.
+- The owner confirmed the hidden custom app icon (patch 016) works on the device. Anisette switching
+  servers by itself (patch 015) is unconfirmed: it only shows when a server is down.
+- Not confirmed on a device: the multitask fixes for the window bar after an app exits, the dock icon
+  after a long press, launch errors in native windows, and JIT after Restart App.

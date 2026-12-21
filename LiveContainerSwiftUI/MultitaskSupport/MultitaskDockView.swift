@@ -1143,18 +1143,20 @@ struct AppIconView: View {
         }
         .onPressGesture(
             onPress: { 
+                if !isPressed { pressStart = Date() }
                 isPressed = true
-                if pressStart == nil { pressStart = Date() }
             },
             onRelease: { location in 
                 isPressed = false
                 // a long press opens the context menu; don't also treat it as a tap
                 let pressDuration = pressStart.map { Date().timeIntervalSince($0) } ?? 0
-                pressStart = nil
                 guard pressDuration < 0.4 else { return }
                 let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
                 impactFeedback.impactOccurred()
                 let _ = dockManager.bringMultitaskViewToFront(uuid: app.appUUID, from: location)
+            },
+            onFinish: {
+                isPressed = false
             }
         )
         .contentShape(Rectangle())
@@ -1209,10 +1211,19 @@ struct AppIconView: View {
 }
 
 // MARK: - Press Gesture Helper
-extension View {
-    func onPressGesture(onPress: @escaping () -> Void, onRelease: @escaping (_ location: CGPoint) -> Void) -> some View {
-        self.simultaneousGesture(
+struct PressGestureModifier: ViewModifier {
+    let onPress: () -> Void
+    let onRelease: (_ location: CGPoint) -> Void
+    let onFinish: () -> Void
+    // resets even when the system cancels the touch (such as when a context menu opens), unlike onEnded
+    @GestureState private var isTouching = false
+    
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($isTouching) { _, state, _ in
+                    state = true
+                }
                 .onChanged { value in
                     if value.translation == CGSize.zero {
                         onPress()
@@ -1222,6 +1233,15 @@ extension View {
                     onRelease(value.startLocation)
                 }
         )
+        .onChange(of: isTouching) { touching in
+            if !touching { onFinish() }
+        }
+    }
+}
+
+extension View {
+    func onPressGesture(onPress: @escaping () -> Void, onRelease: @escaping (_ location: CGPoint) -> Void, onFinish: @escaping () -> Void) -> some View {
+        self.modifier(PressGestureModifier(onPress: onPress, onRelease: onRelease, onFinish: onFinish))
     }
 }
 

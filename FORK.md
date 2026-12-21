@@ -169,9 +169,11 @@ What this fork fixes in automatic refresh:
 - **Multitask windows:** a terminated native window has a **Restart App** button, and "Skip terminated
   screen" and "Restart app automatically" work for native windows too
   ([LiveContainer#1741](https://github.com/LiveContainer/LiveContainer/issues/1741)). A maximized window
-  keeps its window bar after its app exits, so it can still be closed
+  keeps its window bar after its app exits, below the status bar, so it can still be closed
   ([#1595](https://github.com/LiveContainer/LiveContainer/issues/1595),
-  [#822](https://github.com/LiveContainer/LiveContainer/issues/822)).
+  [#822](https://github.com/LiveContainer/LiveContainer/issues/822)). In native windows, a launch error is
+  always shown, even with "Skip terminated screen" on, and restarting an app that needs JIT turns JIT on
+  again.
 - **Multitask window scale** set with the slider in a window's title menu is remembered for each app
   and applied the next time it opens in a window
   ([LiveContainer#1767](https://github.com/LiveContainer/LiveContainer/issues/1767)). Drag it back to
