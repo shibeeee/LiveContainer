@@ -48,7 +48,7 @@ This repository is public. Keep personal details, account data and keys out of i
 
 If GitHub never gave the build a Mac, rerun it: `gh api -X POST .../actions/runs/<id>/rerun-failed-jobs`.
 If reruns keep failing that way and a manually started test build of the same code passed, release that
-build without a Mac: add `-F 'inputs[build_run]=<test run id>'` to the release command. It refuses if the
+build without a Mac: add `-f 'inputs[build_run]=<test run id>'` to the release command. It refuses if the
 app's code changed since. Check first that SideStore's source hasn't moved since the test build either.
 Commits that only touch Markdown don't trigger a build.
 
@@ -75,9 +75,9 @@ Commits that only touch Markdown don't trigger a build.
 - Containers are temporary: the `upstream` remote and any SideStore clone have to be set up again.
 - `servers.sidestore.io` is blocked, so the live anisette server list can't be checked.
 
-## Open threads (2026-12-21)
+## Open threads (2026-12-22)
 
-- Latest release: v3.8.16027. Upstream LiveContainer `8db9124` and SideStore `6c257ac` are both in it.
+- Latest release: v3.8.16029. Upstream LiveContainer `8db9124` and SideStore `6c257ac` are both in it.
 - The owner confirmed the hidden custom app icon (patch 016) works on the device. Anisette switching
   servers by itself (patch 015) is unconfirmed: it only shows when a server is down.
 - Not confirmed on a device: the multitask fixes for the window bar after an app exits, the dock icon
