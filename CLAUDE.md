@@ -77,8 +77,13 @@ Commits that only touch Markdown don't trigger a build.
 
 ## Open threads (2026-12-22)
 
-- Latest release: v3.8.16029. Upstream LiveContainer `8db9124` and SideStore `6c257ac` are both in it.
-- The owner confirmed the hidden custom app icon (patch 016) works on the device. Anisette switching
+- Latest release: v3.8.16030. Upstream LiveContainer `8db9124` and SideStore `6c257ac` are both in it.
+- The owner confirmed the hidden custom app icon (patch 016) works on the device, but updating
+  lost the icon. The fix (also patch 016) is in v3.8.16030 and unconfirmed: it can only show on the update
+  after that one, since the installed version does the installing. Anisette switching
   servers by itself (patch 015) is unconfirmed: it only shows when a server is down.
 - Not confirmed on a device: the multitask fixes for the window bar after an app exits, the dock icon
-  after a long press, launch errors in native windows, and JIT after Restart App.
+  after a long press, launch errors in native windows, and JIT after Restart App; and from v3.8.16030, the
+  expiry banner and reminder following a refresh (patch 017) and the SideStore tabs without News and Browse
+  (patch 018).
+- GitHub often had no `xcode-27` Mac free on 2026-12-21 and 22. Reruns or `build_run` got both releases out.
