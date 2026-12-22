@@ -29,6 +29,11 @@ import Intents
             }, "\(bundleId).selfReinstallWaiting" as CFString, nil, .deliverImmediately)
         }
 
+        // posted by RefreshHandler when the background SideStore finishes a refresh
+        NotificationCenter.default.addObserver(forName: Notification.Name("LCSideStoreRefreshFinished"), object: nil, queue: .main) { _ in
+            LCAppListView.scheduleExpiryReminder()
+        }
+
         // allow new scene pop up as a new fullscreen window
         method_exchangeImplementations(
             class_getInstanceMethod(UIApplication.self, #selector(UIApplication.requestSceneSessionActivation(_ :userActivity:options:errorHandler:)))!,

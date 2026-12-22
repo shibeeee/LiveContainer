@@ -89,6 +89,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @StateObject private var folderNameInput = InputHelper()
     
     @State private var isViewAppeared = false
+    @State private var profileExpiration = LCAppListView.profileExpirationDate
     
     @ObservedObject var searchContext: SearchContext = SearchContext()
     var sortedApps: [LCAppModel] {
@@ -130,7 +131,16 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     
     // When LiveContainer's own signing profile expires (7 days after a refresh for free accounts).
     // nil when there's no embedded profile, for example on TrollStore.
-    static let profileExpirationDate: Date? = {
+    // A refresh only installs a new profile, so the embedded one still has the date from the last install or
+    // update; SideStoreHooks.m saves the refreshed date.
+    static var profileExpirationDate: Date? {
+        guard let embedded = embeddedProfileExpirationDate else { return nil }
+        let refreshedDates = LCUtils.appGroupUserDefault.dictionary(forKey: "LCRefreshedExpirationDates")
+        guard let bundleID = Bundle.main.bundleIdentifier, let refreshed = refreshedDates?[bundleID] as? Date else { return embedded }
+        return max(embedded, refreshed)
+    }
+    
+    private static let embeddedProfileExpirationDate: Date? = {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
               let data = try? Data(contentsOf: url),
               let start = data.range(of: Data("<?xml".utf8)),
@@ -195,7 +205,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 })
                 .hidden()
                 
-                if let expiry = Self.profileExpirationDate, expiry.timeIntervalSinceNow < 3 * 24 * 3600 {
+                if let expiry = profileExpiration, expiry.timeIntervalSinceNow < 3 * 24 * 3600 {
                     HStack(spacing: 12) {
                         Image(systemName: "clock.badge.exclamationmark")
                             .font(.title2)
@@ -300,6 +310,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                     onAppear()
                     Self.scheduleExpiryReminder()
                 }
+            }
+            
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("LCSideStoreRefreshFinished"))) { _ in
+                profileExpiration = Self.profileExpirationDate
             }
             
             .navigationTitle("lc.appList.myApps".loc)

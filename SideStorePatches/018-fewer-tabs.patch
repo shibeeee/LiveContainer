@@ -1,0 +1,57 @@
+diff --git a/AltStore/Sources/SourcesViewController.swift b/AltStore/Sources/SourcesViewController.swift
+index 52d2b03..8bdd8c0 100644
+--- a/AltStore/Sources/SourcesViewController.swift
++++ b/AltStore/Sources/SourcesViewController.swift
+@@ -107,7 +107,13 @@ final class SourcesViewController: UICollectionViewController
+         ])
+ 
+         // self.navigationItem.rightBarButtonItem = self.editButtonItem
+-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: self.makeSourceBackupMenu())
++        let backupItem = UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: self.makeSourceBackupMenu())
++        // LiveContainer fork: Browse (every source's apps, with search) opens from here instead of its own tab
++        let browseAction = UIAction(title: NSLocalizedString("Browse All Apps", comment: ""), image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
++            let storyboard = UIStoryboard(name: "Main", bundle: nil)
++            self?.navigationController?.pushViewController(storyboard.instantiateViewController(withIdentifier: "featuredViewController"), animated: true)
++        }
++        self.navigationItem.rightBarButtonItems = [backupItem, UIBarButtonItem(primaryAction: browseAction)]
+         
+         NotificationCenter.default.addObserver(self, selector: #selector(SourcesViewController.showInstallingAppToastView(_:)), name: AppManager.willInstallAppFromNewSourceNotification, object: nil)
+         
+diff --git a/AltStore/TabBarController.swift b/AltStore/TabBarController.swift
+index 11c6889..18032c5 100644
+--- a/AltStore/TabBarController.swift
++++ b/AltStore/TabBarController.swift
+@@ -12,9 +12,8 @@ extension TabBarController
+ {
+     private enum Tab: Int, CaseIterable
+     {
+-        case news
++        // LiveContainer fork: no News tab, and Browse opens from Sources
+         case sources
+-        case browse
+         case myApps
+         case settings
+     }
+@@ -43,17 +42,15 @@ final class TabBarController: UITabBarController
+         super.viewDidLoad()
+         debugLog("[TabBarController] viewDidLoad()")
+         
+-        let browseNavigationController = self.viewControllers![Tab.browse.rawValue] as! UINavigationController
+-        browseNavigationController.tabBarItem.image = UIImage(systemName: "bag")
++        // LiveContainer fork: the storyboard's tabs are News, Sources, Browse, My Apps and Settings
++        let storyboardTabs = self.viewControllers!
++        self.viewControllers = [storyboardTabs[1], storyboardTabs[3], storyboardTabs[4]]
+         
+         let sourcesNavigationController = self.viewControllers![Tab.sources.rawValue] as! UINavigationController
+         self.sourcesViewController = sourcesNavigationController.viewControllers.first as? SourcesViewController
+ 
+-        // LiveContainer fork: an app icon from LiveContainer is applied in My Apps.
+-        if UserDefaults.standard.string(forKey: "LCPendingAppIcon") != nil
+-        {
+-            self.selectedIndex = Tab.myApps.rawValue
+-        }
++        // LiveContainer fork: start in My Apps, which is also where an app icon from LiveContainer is applied.
++        self.selectedIndex = Tab.myApps.rawValue
+     }
+     
+     override func viewDidAppear(_ animated: Bool)

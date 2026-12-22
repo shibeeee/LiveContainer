@@ -1,0 +1,71 @@
+diff --git a/AltStore/Core/Model/InstalledApp.swift b/AltStore/Core/Model/InstalledApp.swift
+index 5aed939..870c702 100644
+--- a/AltStore/Core/Model/InstalledApp.swift
++++ b/AltStore/Core/Model/InstalledApp.swift
+@@ -357,6 +357,18 @@ public extension InstalledApp
+     }
+ }
+ 
++public extension InstalledApp
++{
++    /// LiveContainer fork: a refresh installs a new profile without changing the app itself, so LiveContainer can't
++    /// see its new expiration date. SideStoreHooks.m saves it for LiveContainer's expiry banner and reminder.
++    func reportRefreshToLiveContainer()
++    {
++        guard self.bundleIdentifier == StoreApp.altstoreAppID else { return }
++        NotificationCenter.default.post(name: Notification.Name("LCSelfRefreshedNotification"), object: nil,
++                                        userInfo: ["bundleID": self.resignedBundleIdentifier, "expirationDate": self.expirationDate])
++    }
++}
++
+ // Updates the user chose to ignore, by bundle identifier, as "version|build" of the ignored version.
+ private let ignoredUpdatesKey = "LCIgnoredAppUpdates"
+ 
+diff --git a/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
+index bf23bf8..0078bfb 100644
+--- a/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
+@@ -75,6 +75,7 @@ final class RefreshAppOperation: BasePipelineOperation<InstallAppOperationContex
+             throw OperationError.invalidParameters("Could not find installed database record for '\(appBundle.name)'")
+         }
+         installedApp.update(provisioningProfile: profiles.values.first!)
++        installedApp.reportRefreshToLiveContainer()
+         
+         if let certStatus = self.context.targetCertStatus {
+             installedApp.certificateStatus = certStatus
+diff --git a/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift b/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
+index 0d6bb0c..cb95dfd 100644
+--- a/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
++++ b/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
+@@ -43,13 +43,29 @@ final class InjectBatchProfilesOperation: BaseStandaloneOperation<StandaloneOper
+         await CellularRefreshManager.shared.turnOffDataIfNeeded()
+         for batch in self.batches {
+             debugLog("[InjectBatchProfilesOperation] Installing \(batch.profiles.count) profile(s) for \(batch.bundleID)...")
+-            for profileData in batch.profiles {
+-                try await installProvisioningProfiles(profileData)
++            do {
++                for profileData in batch.profiles {
++                    try await installProvisioningProfiles(profileData)
++                }
++            } catch {
++                // LiveContainer fork: don't leave mobile data off when a profile fails to install
++                await CellularRefreshManager.shared.turnOnDataIfNeeded()
++                throw error
+             }
+ 
+             if let installedApp = batch.app, let dbContext = installedApp.managedObjectContext {
+                 debugLog("[InjectBatchProfilesOperation] Updating database record for \(batch.bundleID)...")
+                 try await dbContext.perform {
++                    // LiveContainer fork: record the new dates, as RefreshAppOperation does for a single app
++                    let profiles = batch.profiles.compactMap { try? ALTProvisioningProfile(data: $0) }
++                    if let profile = profiles.first {
++                        installedApp.update(provisioningProfile: profile)
++                        installedApp.reportRefreshToLiveContainer()
++                    }
++                    for installedExtension in installedApp.appExtensions {
++                        guard let profile = profiles.first(where: { $0.bundleIdentifier == installedExtension.resignedBundleIdentifier }) else { continue }
++                        installedExtension.update(provisioningProfile: profile)
++                    }
+                     if let certStatus = batch.certStatus {
+                         installedApp.certificateStatus = certStatus
+                     }

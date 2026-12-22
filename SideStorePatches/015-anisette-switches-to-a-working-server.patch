@@ -1,8 +1,8 @@
 diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Anisette/AnisetteProvider.swift
-index b5064cb2..bfb45e74 100644
+index b5064cb..8f013e2 100644
 --- a/SideStore/Core/Anisette/AnisetteProvider.swift
 +++ b/SideStore/Core/Anisette/AnisetteProvider.swift
-@@ -32,47 +32,107 @@ enum AnisetteProvider {
+@@ -32,47 +32,117 @@ enum AnisetteProvider {
              throw AnisetteError.noServersConfigured
          }
  
@@ -60,11 +60,19 @@ index b5064cb2..bfb45e74 100644
 +                        UserDefaults.standard.defaultServerURL = serverURL.absoluteString
                      }
 +                    return shouldContinue
-+                }
-+            }
+                 }
+-                return false
+-            },
+-            onSuccess: { successfulServer in
+-                UserDefaults.standard.menuAnisetteURL = successfulServer.absoluteString
+-                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(successfulServer.absoluteString)")
+             }
+-        )
 +            return false
 +        }
-+
+ 
+-        if let freshBlob = newAdiBlob {
+-            AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
 +        var failures: [(server: URL, error: Error)] = []
 +        for server in order {
 +            do {
@@ -79,21 +87,18 @@ index b5064cb2..bfb45e74 100644
 +                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(server.absoluteString)")
 +                if let freshBlob = newAdiBlob {
 +                    AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
-                 }
--                return false
--            },
--            onSuccess: { successfulServer in
--                UserDefaults.standard.menuAnisetteURL = successfulServer.absoluteString
--                debugLog("[AnisetteProvider] Successfully fetched Anisette data from \(successfulServer.absoluteString)")
++                }
 +                return anisetteData
 +            } catch {
++                // a cancelled sign-in or refresh is not a broken server
++                if Task.isCancelled || error is CancellationError { throw error }
 +                debugLog("[AnisetteProvider] Anisette server \(server.absoluteString) failed: \(error.localizedDescription)")
 +                failures.append((server, error))
-             }
--        )
-+        }
-+
-+        if failures.count == 1 { throw failures[0].error }
++            }
+         }
+ 
+-        return anisetteData
++        if failures.count == 1, !AllAnisetteServersFailed.needsRepair(failures[0].error) { throw failures[0].error }
 +        throw AllAnisetteServersFailed(failures: failures)
 +    }
 +
@@ -111,19 +116,24 @@ index b5064cb2..bfb45e74 100644
 +/// LiveContainer fork: name every server that was tried and how it failed, instead of only the last one.
 +private struct AllAnisetteServersFailed: LocalizedError {
 +    let failures: [(server: URL, error: Error)]
- 
--        if let freshBlob = newAdiBlob {
--            AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
++
 +    var errorDescription: String? {
 +        let shown = failures.prefix(6).map { "\($0.server.host ?? $0.server.absoluteString): \(Self.reason(for: $0.error))" }
 +        var text = "No anisette server worked (tried \(failures.count)).\n" + shown.joined(separator: "\n")
 +        if failures.count > shown.count {
 +            text += "\nand \(failures.count - shown.count) more"
-         }
++        }
++        if failures.contains(where: { Self.needsRepair($0.error) }) {
++            return text + "\n\nThe saved sign-in data (adi.pb) no longer works. In LiveContainer's Settings, tap Repair SideStore Sign-In, then sign in again."
++        }
 +        return text + "\n\nCheck your internet connection and turn off other VPNs, then try again. If every server fails the same way, they may be down for a while."
 +    }
- 
--        return anisetteData
++
++    /// The server answered but rejected the saved adi.pb, which only a new one fixes (SideStore#1836, #1838).
++    static func needsRepair(_ error: Error) -> Bool {
++        return error.localizedDescription.contains("-45061")
++    }
++
 +    private static func reason(for error: Error) -> String {
 +        if let anisetteError = error as? SideSign.AnisetteError,
 +           case .badServerResponse(let statusCode, let payload) = anisetteError {

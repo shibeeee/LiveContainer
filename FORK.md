@@ -50,7 +50,7 @@ https://github.com/shibeeee/LiveContainer/releases/download/nightly/apps_fork.js
   SideStore and install it from My Apps.
 - To roll back, install an older `build-<version>` release with iloader.
 - When LiveContainer is within 3 days of expiring, the Apps tab shows a banner with a **Refresh** button,
-  and a notification reminds you the day before it expires.
+  and a notification reminds you the day before it expires. Both follow the new date after a refresh.
 
 ## Automatic refresh
 
@@ -156,6 +156,8 @@ What this fork fixes in automatic refresh:
   built from current source; the release notes, SideStore's update screen and Copy Diagnostics name it.
   Only if the source build itself fails is the prebuilt SideStore nightly used, and they then say the
   patches are missing.
+- **Fewer SideStore tabs:** the built-in SideStore has My Apps, Sources and Settings, and opens in My Apps.
+  News is gone, and Browse opens from the magnifying glass in Sources.
 
 ### LiveContainer
 - **Icon Grid** (off by default, Settings → Interface): My Apps shows each app as its icon and name.
@@ -211,6 +213,7 @@ What this fork fixes in automatic refresh:
 | Expiry reminder | A notification the day before LiveContainer expires |
 | Refresh All Apps (for automations) | Shortcuts app → LiveContainer |
 | Show filter | Apps tab → sort menu (top right) → Show |
+| Browse all apps, with search | SideStore → Sources → magnifying glass |
 | Icon Grid, App Folders | Settings → Interface |
 | New Folder | Apps tab → sort menu (top right), or long-press an app → Move to Folder |
 | Ignore This Update, Stop Ignoring Updates | SideStore → My Apps → long-press an update or an app |

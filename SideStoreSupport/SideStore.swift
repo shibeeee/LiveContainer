@@ -203,6 +203,10 @@ class RefreshHandler: NSObject, RefreshServer {
             c?.resume()
             c = nil
         }
+        // LiveContainer's expiry banner and reminder follow the new date
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: Notification.Name("LCSideStoreRefreshFinished"), object: nil)
+        }
         scheduleIdleShutdown()
     }
     

@@ -285,6 +285,21 @@ static void LCPassAppIconRequestToSideStore(void) {
     [NSNotificationCenter.defaultCenter postNotificationName:@"LCPendingAppIconNotification" object:nil];
 }
 
+// A refresh installs a new profile without changing the app, so the embedded one LiveContainer reads keeps the old
+// expiration date. SideStore reports the new one (SideStore patch 017); save it per app, as LiveContainer 2 and 3
+// share these settings.
+static void LCSaveExpirationDateOnRefresh(void) {
+    [NSNotificationCenter.defaultCenter addObserverForName:@"LCSelfRefreshedNotification" object:nil queue:nil usingBlock:^(NSNotification* notification) {
+        NSString* bundleID = notification.userInfo[@"bundleID"];
+        NSDate* date = notification.userInfo[@"expirationDate"];
+        if (![bundleID isKindOfClass:NSString.class] || ![date isKindOfClass:NSDate.class]) return;
+        NSUserDefaults* shared = NSUserDefaults.lcSharedDefaults;
+        NSMutableDictionary* dates = [[shared dictionaryForKey:@"LCRefreshedExpirationDates"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        dates[bundleID] = date;
+        [shared setObject:dates forKey:@"LCRefreshedExpirationDates"];
+    }];
+}
+
 void installSideStoreHooks(void) {
 
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));
@@ -305,6 +320,7 @@ void installSideStoreHooks(void) {
     // before SideStore reads its keychain; SideStore may open as a LiveProcess when apps launch in multitask
     LCRepairSideStoreSignInIfRequested();
     LCPassAppIconRequestToSideStore();
+    LCSaveExpirationDateOnRefresh();
     
     if (!NSUserDefaults.isLiveProcess) {
         // add escape button
