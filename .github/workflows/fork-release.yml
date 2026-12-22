@@ -11,6 +11,10 @@ on:
         description: Also publish this build as a full (Latest) release named v<version>
         type: boolean
         default: false
+      build_run:
+        description: Release the IPAs of this passed "Xcode - Build" run ID instead of building (for when GitHub has no Mac free)
+        type: string
+        default: ''
 
 concurrency:
   group: fork-release
@@ -18,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository != 'LiveContainer/LiveContainer'
+    if: github.repository != 'LiveContainer/LiveContainer' && !inputs.build_run
     # build.yml's upstream-only release job asks for contents: write, even though it is skipped here
     permissions:
       contents: write
@@ -29,10 +33,12 @@ jobs:
   release:
     name: Publish nightly release
     needs: [build]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (inputs.build_run && github.repository != 'LiveContainer/LiveContainer')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       issues: write
+      actions: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -42,16 +48,33 @@ jobs:
           # the commit the build job built, even if main moved on meanwhile
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - name: Check the build to release
+        if: inputs.build_run
+        env:
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")
+          echo "$run" | jq -e --arg repo "$GITHUB_REPOSITORY" '.conclusion == "success" and .path == ".github/workflows/build.yml"
+            and .event == "workflow_dispatch" and .head_repository.full_name == $repo' \
+            || { echo "::error::Run $BUILD_RUN is not a passed, manually started Xcode - Build run of this repository"; exit 1; }
+          sha=$(echo "$run" | jq -r .head_sha)
+          # it has to be the same app: only docs and workflows may differ from the commit being released
+          git diff --exit-code --stat "$sha" HEAD -- . ':(exclude)*.md' ':(exclude).github/workflows' ':(exclude).github/stamp_release.py' \
+            || { echo "::error::The app changed since run $BUILD_RUN built $sha"; exit 1; }
       - name: Download LiveContainer.ipa
         uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.build.outputs.artifact }}
+          name: ${{ needs.build.outputs.artifact || 'LiveContainer.ipa' }}
           path: artifacts
+          run-id: ${{ inputs.build_run || github.run_id }}
+          github-token: ${{ inputs.build_run && github.token || '' }}
       - name: Download LiveContainer+SideStore.ipa
         uses: actions/download-artifact@v8
         with:
-          name: ${{ needs.build.outputs.artifact2 }}
+          name: ${{ needs.build.outputs.artifact2 || 'LiveContainer+SideStore.ipa' }}
           path: artifacts
+          run-id: ${{ inputs.build_run || github.run_id }}
+          github-token: ${{ inputs.build_run && github.token || '' }}
       - name: Collect IPA files
         run: |
           # each artifact may unpack as a file or as a folder holding the file
@@ -61,6 +84,9 @@ jobs:
             mv "$file" "./$name"
           done
           ls -l *.ipa
+      - name: Stamp the release version
+        if: inputs.build_run
+        run: python3 .github/stamp_release.py "LiveContainer.ipa" "LiveContainer+SideStore.ipa"
       - name: Collect build info
         run: |
           git remote add upstream https://github.com/LiveContainer/LiveContainer.git

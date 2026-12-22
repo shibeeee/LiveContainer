@@ -262,7 +262,8 @@ Actions tab and re-enable "Fork - Sync Upstream".
 Run "Fork - Build and Release Nightly" from the Actions tab; tick **stable** to also publish a full
 release. To only test a branch, run "Xcode - Build" on it by hand: it builds both IPAs as artifacts and
 publishes nothing. Builds run on
-GitHub's `xcode-27` macOS runner and need no secrets.
+GitHub's `xcode-27` macOS runner and need no secrets. When GitHub has no Mac free, `fork-release.yml`
+can release a test build that already passed instead: give it that run's ID as `build_run`.
 
 A build takes about 10–12 minutes when SideStore has to be compiled, and about 3 minutes otherwise: the built
 SideStore is cached by its commit plus the files in `SideStorePatches/`, so it is only recompiled when one

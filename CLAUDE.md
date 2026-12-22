@@ -47,6 +47,9 @@ This repository is public. Keep personal details, account data and keys out of i
    - Swift strings of 15 bytes or less, and strings joined at runtime, don't show up in a search.
 
 If GitHub never gave the build a Mac, rerun it: `gh api -X POST .../actions/runs/<id>/rerun-failed-jobs`.
+If reruns keep failing that way and a manually started test build of the same code passed, release that
+build without a Mac: add `-F 'inputs[build_run]=<test run id>'` to the release command. It refuses if the
+app's code changed since. Check first that SideStore's source hasn't moved since the test build either.
 Commits that only touch Markdown don't trigger a build.
 
 ## Things that are easy to get wrong
