@@ -1,5 +1,5 @@
 diff --git a/AltStore/My Apps/MyAppsViewController.swift b/AltStore/My Apps/MyAppsViewController.swift
-index 10a6c318..5c4f7583 100644
+index 10a6c31..5c4f758 100644
 --- a/AltStore/My Apps/MyAppsViewController.swift	
 +++ b/AltStore/My Apps/MyAppsViewController.swift	
 @@ -108,6 +108,7 @@ class MyAppsViewController: UICollectionViewController
@@ -64,7 +64,7 @@ index 10a6c318..5c4f7583 100644
 +    }
 +}
 diff --git a/AltStore/TabBarController.swift b/AltStore/TabBarController.swift
-index 83d6fb4e..11c6889d 100644
+index 83d6fb4..11c6889 100644
 --- a/AltStore/TabBarController.swift
 +++ b/AltStore/TabBarController.swift
 @@ -35,6 +35,7 @@ final class TabBarController: UITabBarController
@@ -89,12 +89,22 @@ index 83d6fb4e..11c6889d 100644
      
      override func viewDidAppear(_ animated: Bool)
 diff --git a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
-index 8900e4cc..db68d90b 100644
+index 8900e4c..bf34a06 100644
 --- a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
-@@ -27,6 +27,9 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+@@ -25,8 +25,18 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+             throw OperationError.invalidParameters("ChangeAppIconOperation.execute: self.context.appBundle is nil")
+         }
          
-         guard let alternateIconURL = self.context.alternateIconURL,
+-        guard let alternateIconURL = self.context.alternateIconURL,
++        // LiveContainer fork: updates and installs over an existing app don't set context.installedApp, so its custom
++        // icon was lost on every update.
++        var preservedIconURL: URL?
++        if case .preserve = self.context.alternateIconMode, self.context.installedApp == nil {
++            preservedIconURL = await self.installedAppIconURL()
++        }
++        
++        guard let alternateIconURL = self.context.alternateIconURL ?? preservedIconURL,
                FileManager.default.fileExists(atPath: alternateIconURL.path) else {
 +            // LiveContainer fork: Remove Icon re-signs the copy that still has the custom icon, so put back the
 +            // icon entries saved when it was set.
@@ -102,7 +112,7 @@ index 8900e4cc..db68d90b 100644
              self.setProgress(100)
              return appBundle.fileURL
          }
-@@ -57,15 +60,17 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+@@ -57,15 +67,17 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
          var parser = try InfoPlistParser(plistURL: plistURL)
          
          // Backup original CFBundleIcons if not already backed up
@@ -125,10 +135,22 @@ index 8900e4cc..db68d90b 100644
          
          self.setProgress(90)
          try parser.write(to: plistURL)
-@@ -73,4 +78,18 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
+@@ -73,4 +85,30 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
          self.setProgress(100)
          return appBundle.fileURL
      }
++
++    private func installedAppIconURL() async -> URL? {
++        let bundleID = self.context.bundleIdentifier
++        let customBundleID = self.context.customBundleIdentifier
++        let dbContext = self.context.dbBackgroundContext
++        return await dbContext.perform {
++            let predicate = NSPredicate(format: "%K == %@", #keyPath(InstalledApp.bundleIdentifier), bundleID)
++            let installedApp = InstalledApp.all(satisfying: predicate, in: dbContext).first { $0.customBundleIdentifier == customBundleID }
++            guard let installedApp, installedApp.hasAlternateIcon else { return nil }
++            return installedApp.alternateIconURL
++        }
++    }
 +
 +    private static func restoreOriginalIcons(in appBundleURL: URL) throws {
 +        let plistURL = InfoPlistParser.resolveInfoPlistURL(for: appBundleURL)
